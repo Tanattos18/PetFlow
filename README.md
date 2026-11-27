@@ -381,6 +381,14 @@ com `npm run bootstrap:admin`.
 6. Sessão é pessoal e revogável: **Sair** encerra no servidor; se a
    sessão expirar, o sistema redireciona para o login automaticamente.
 
+### Rodar no Windows com um clique
+
+Na raiz do projeto: `preparar-demonstracao.bat` (recria o banco com a
+demonstração — apaga os dados!), `iniciar-petflow.bat` (abre tudo e o
+navegador, já logado se `DEMO_AUTOLOGIN_ENABLED=true`) e
+`parar-petflow.bat`. Detalhes em
+[`docs/operations/AUDITORIA_E_DEMONSTRACAO.md`](docs/operations/AUDITORIA_E_DEMONSTRACAO.md).
+
 ### Dados de demonstração
 
 Para uma apresentação completa ao cliente, popule uma empresa vazia:
@@ -535,6 +543,8 @@ Na ordem recomendada:
 | `/caixa`, `/caixa/*`, `/financeiro` | Turnos, movimentos e resumo | admin opera, todos leem |
 | `/agenda` | Agendamentos do dia | todos |
 | `/agenda/quadro` | Quadro de banho e tosa do dia | todos |
+| `/frente-de-caixa` | Venda pelo leitor de código de barras (tela cheia, atalhos F2–F9, troco) | todos (cadastro rápido de produto: admin) |
+| `/estoque/entrada` | Entrada de nota passando os produtos no leitor | todos (cadastro rápido de produto: admin) |
 | `/pets/[id]` | Ficha do pet e carteira de saúde | todos (excluir registro: admin) |
 | `/saude` | Vacinas e remédios atrasados ou a vencer | todos |
 | `/planos`, `/assinaturas` | Planos e assinaturas de clientes | admin escreve |

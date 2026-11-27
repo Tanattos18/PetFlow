@@ -105,6 +105,29 @@ export class ProductsService {
     };
   }
 
+  /**
+   * Leitor de código de barras: procura o código exato no barcode e, se não
+   * achar, no SKU. Devolve também produto inativo (a tela avisa); 404 quando
+   * o código não está cadastrado.
+   */
+  async lookup(auth: AuthContext, code: string) {
+    const trimmed = code.trim();
+    const product =
+      (await this.prisma.product.findFirst({
+        where: { companyId: auth.companyId, barcode: trimmed },
+        select: productSelect,
+      })) ??
+      (await this.prisma.product.findFirst({
+        where: { companyId: auth.companyId, sku: trimmed.toUpperCase() },
+        select: productSelect,
+      }));
+
+    if (!product) {
+      throw new NotFoundException("Produto não cadastrado");
+    }
+    return formatProduct(product);
+  }
+
   async get(auth: AuthContext, id: string) {
     const product = await this.prisma.product.findFirst({
       where: { id, companyId: auth.companyId },

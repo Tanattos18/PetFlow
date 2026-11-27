@@ -8,6 +8,7 @@ import { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.module";
 import type {
   CreateStockAdjustmentInput,
+  CreateStockBatchEntryInput,
   CreateStockMovementInput,
   ListMovementsQuery,
   StockMovementType,
@@ -45,6 +46,68 @@ export class StockService {
       quantity: new Prisma.Decimal(input.quantity),
       notes: input.notes ?? null,
       reference: input.reference ?? null,
+    });
+  }
+
+  /**
+   * Entrada em lote: soma quantidades repetidas do mesmo produto, trava os
+   * produtos em ordem (sem deadlock) e grava tudo numa transação — qualquer
+   * produto inválido/inativo cancela a entrada inteira.
+   */
+  async batchEntry(auth: AuthContext, input: CreateStockBatchEntryInput) {
+    const totals = new Map<string, Prisma.Decimal>();
+    for (const item of input.items) {
+      const current = totals.get(item.productId) ?? new Prisma.Decimal(0);
+      totals.set(item.productId, current.plus(new Prisma.Decimal(item.quantity)));
+    }
+    const productIds = [...totals.keys()].sort();
+
+    return this.prisma.$transaction(async (tx) => {
+      const results: Array<{
+        productId: string;
+        name: string;
+        quantity: string;
+        stockQuantity: string;
+      }> = [];
+
+      for (const productId of productIds) {
+        const rows = await tx.$queryRaw<
+          Array<{ id: string; name: string; status: string; stockQuantity: Prisma.Decimal }>
+        >`
+          SELECT id, name, status, "stockQuantity" FROM "Product"
+          WHERE id = ${productId} AND "companyId" = ${auth.companyId}
+          FOR UPDATE`;
+        const product = rows[0];
+        if (!product) {
+          throw new NotFoundException("Produto não encontrado");
+        }
+        if (product.status !== "ACTIVE") {
+          throw new BadRequestException(`Produto "${product.name}" está inativo`);
+        }
+
+        const quantity = totals.get(productId) as Prisma.Decimal;
+        const next = new Prisma.Decimal(product.stockQuantity).plus(quantity);
+        await tx.product.update({ where: { id: product.id }, data: { stockQuantity: next } });
+        await tx.stockMovement.create({
+          data: {
+            companyId: auth.companyId,
+            productId: product.id,
+            type: "IN",
+            quantity,
+            notes: input.notes ?? null,
+            reference: input.reference ?? null,
+            createdByUserId: auth.userId,
+          },
+        });
+        results.push({
+          productId: product.id,
+          name: product.name,
+          quantity: quantity.toFixed(3),
+          stockQuantity: next.toFixed(3),
+        });
+      }
+
+      return { items: results, products: results.length };
     });
   }
 

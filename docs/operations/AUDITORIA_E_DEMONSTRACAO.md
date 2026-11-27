@@ -8,10 +8,10 @@ Data: 27/11/2026 · Branch: `etapa-10-atendimento-saude`
 
 | Verificação | Resultado |
 |---|---|
-| Testes automáticos (PostgreSQL real) | **404/404** aprovados, 19 arquivos |
+| Testes automáticos (PostgreSQL real) | **414/414** aprovados, 21 arquivos |
 | Lint, checagem de tipos, build | OK |
 | Rotas da API (empresa de demonstração) | 37/37 respondendo 200 |
-| Telas do painel abertas uma a uma | **39/39** sem erro |
+| Telas do painel abertas uma a uma | **39/39** sem erro, mais frente de caixa e entrada pelo leitor testadas com venda e entrada reais |
 | Worker da fila do WhatsApp | rodando (provedor `mock`) |
 
 ## Validação por etapa
@@ -46,18 +46,25 @@ Data: 27/11/2026 · Branch: `etapa-10-atendimento-saude`
 4. **Rodapé "módulos de negócio em desenvolvimento"** — trocado por
    "gestão para pet shops".
 
+## Como rodar no Windows (arquivos .bat na raiz)
+
+| Arquivo | O que faz |
+|---|---|
+| `preparar-demonstracao.bat` | **Apaga** o banco do `.env` e carrega a Mundo Pet com datas de hoje; liga a entrada automática (`DEMO_AUTOLOGIN_ENABLED=true`). Pede para digitar SIM. |
+| `iniciar-petflow.bat` | Atualiza o banco, abre API, worker e painel e abre o navegador **já logado** como administrador. |
+| `parar-petflow.bat` | Fecha tudo. |
+
 ## Antes da demonstração (checklist)
 
-- [ ] **Recarregar os dados no próprio dia.** Datas do seed são
-      relativas ao dia em que ele roda: o quadro de "hoje" só fica
-      cheio no dia do seed. Como o seed só roda em empresa vazia, crie
-      uma empresa nova no dia (ex.: `mundo-pet-2`):
-      `BOOTSTRAP_COMPANY_SLUG=mundo-pet-2 ... npm run bootstrap:admin`
-      e `npm run db:seed:demo -- --company=mundo-pet-2`.
-- [ ] Subir os três serviços: `npm run dev:api`, `npm run dev:web`,
-      `npm run dev:worker`.
-- [ ] Abrir `http://localhost:3000` e entrar uma vez antes (a API leva
-      alguns segundos para iniciar).
+- [ ] **No dia**, rodar `parar-petflow.bat`, depois
+      `preparar-demonstracao.bat` (o quadro de "hoje" só fica cheio no
+      dia em que os dados são carregados) e por fim `iniciar-petflow.bat`.
+      Não crie uma segunda empresa com os mesmos e-mails: o login recusa
+      e-mail repetido em duas empresas.
+- [ ] Ligar o leitor de código de barras (USB/Bluetooth em modo
+      teclado) e testar na frente de caixa. Sem leitor, digite o código
+      e Enter. Códigos da demonstração: `78910000000001` até
+      `78910000000032` (ex.: `78910000000001` = Ração Golden 15kg).
 - [ ] Combinar com o cliente que o **WhatsApp está em modo simulado**
       (`WHATSAPP_PROVIDER=mock`): as mensagens aparecem na fila e no
       histórico, mas não chegam a um celular. Envio real exige conta
@@ -75,6 +82,14 @@ Contas (dados fictícios de demonstração):
 ## Roteiro de demonstração (~30 min)
 
 Conte uma história: **um dia no pet shop Mundo Pet.**
+
+0. **Frente de caixa com leitor (5 min) — abre a demonstração** —
+   `/frente-de-caixa` (tela cheia). Passe 2–3 produtos no leitor: o item
+   aparece com preço, ler de novo soma a quantidade, `3*código` lança 3.
+   Passe um código desconhecido para mostrar o cadastro rápido. F3,
+   valor recebido → troco calculado; F2 finaliza e mostra o troco.
+   Depois `/estoque/entrada`: passe os produtos de uma "nota", informe o
+   número da NF e confirme — saldo antes e depois na tela.
 
 1. **Entrada e segurança (2 min)** — login como administrador. Mostre a
    home com os módulos. Em `/usuarios`, os três perfis: o administrador
@@ -121,6 +136,33 @@ maquininha/Pix integrado), funciona no celular? (navegador sim; sem
 app), e os dados ficam onde? (servidor próprio / nuvem a definir).
 
 ## Melhorias recomendadas (por prioridade)
+
+### Leitor de código de barras e caixa (pesquisa GitHub, 27/11/2026)
+
+Referências: Open Source POS, PDV Completo (NFC-e/SAT/TEF), ERP Padaria
+(FastAPI + React, ESC/POS), KiranaOS (offline-first), Comanda Fácil
+(leitor pela câmera).
+
+1. **Importar o XML da NF-e do fornecedor** — cadastra os produtos que
+   faltam (código de barras, nome, custo) e dá entrada no estoque de uma
+   vez. Economiza horas no recebimento de mercadoria.
+2. **Pagamento misto** (parte em dinheiro, parte no Pix/cartão) na mesma
+   venda.
+3. **Etiquetas com código de barras** para produtos sem código e
+   prateleiras, impressas pelo sistema.
+4. **Ração a granel / balança**: código de balança (EAN-13 começando com
+   2, com peso ou preço embutido) lido direto no caixa.
+5. **Cupom em impressora térmica 80 mm** (ESC/POS) e abertura da gaveta
+   de dinheiro.
+6. **Inventário pelo leitor** (balanço): contar a loja passando os
+   produtos e ajustar as diferenças de uma vez.
+7. **Validade e lote** de ração e medicamentos, com alerta de vencimento.
+8. **Senha do gerente** para cancelar item/venda ou dar desconto acima de
+   um limite.
+9. **Leitor pela câmera do celular** (sem leitor USB).
+10. **Fiado/crediário** com limite por cliente e cobrança pelo WhatsApp.
+11. **Kits/combos** (ex.: kit filhote) e **curva ABC / produtos parados**.
+12. **Modo offline**: continuar vendendo sem internet e sincronizar depois.
 
 ### Antes de vender (essenciais)
 

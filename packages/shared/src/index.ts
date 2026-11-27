@@ -266,6 +266,32 @@ export const createStockAdjustmentSchema = z.object({
 });
 export type CreateStockAdjustmentInput = z.infer<typeof createStockAdjustmentSchema>;
 
+/** Busca exata pelo que o leitor de código de barras digitou (barcode ou SKU). */
+export const productLookupQuerySchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .min(1, "Informe o código")
+    .max(80, "Código deve ter no máximo 80 caracteres"),
+});
+export type ProductLookupQuery = z.infer<typeof productLookupQuerySchema>;
+
+/** Entrada de estoque de uma nota inteira (leitor de código de barras). */
+export const createStockBatchEntrySchema = z.object({
+  items: z
+    .array(
+      z.object({
+        productId: z.string().trim().min(1, "Produto é obrigatório").max(60),
+        quantity: positiveQuantityFieldSchema,
+      }),
+    )
+    .min(1, "Informe ao menos um item")
+    .max(300, "No máximo 300 itens por entrada"),
+  reference: optionalText(120),
+  notes: optionalText(500),
+});
+export type CreateStockBatchEntryInput = z.infer<typeof createStockBatchEntrySchema>;
+
 export const listMovementsQuerySchema = paginationQuerySchema.extend({
   productId: z.string().trim().max(60).optional(),
   type: stockMovementTypeSchema.optional(),

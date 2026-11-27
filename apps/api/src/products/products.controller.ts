@@ -12,10 +12,12 @@ import {
 import {
   createProductSchema,
   listProductsQuerySchema,
+  productLookupQuerySchema,
   updateProductSchema,
   updateRecordStatusSchema,
   type CreateProductInput,
   type ListProductsQuery,
+  type ProductLookupQuery,
   type UpdateProductInput,
   type UpdateRecordStatusInput,
 } from "@petflow/shared";
@@ -36,6 +38,15 @@ export class ProductsController {
     @Query(listQueryPipe) query: ListProductsQuery,
   ) {
     return this.productsService.list(auth, query);
+  }
+
+  /** GET /api/products/lookup?code=7891234567890 — leitor de código de barras. */
+  @Get("lookup")
+  lookup(
+    @Auth() auth: AuthContext,
+    @Query(new ZodValidationPipe(productLookupQuerySchema)) query: ProductLookupQuery,
+  ) {
+    return this.productsService.lookup(auth, query.code);
   }
 
   @Get(":id")

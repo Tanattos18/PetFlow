@@ -469,6 +469,23 @@ Comportamentos importantes:
   `healthReminderLeadDays` antes; nova dose do mesmo item cancela o
   anterior; remover a próxima dose ou excluir cancela.
 
+### Leitor de código de barras
+
+- `GET /api/products/lookup?code=<código>` — busca **exata** no código de
+  barras e, se não achar, no SKU (sem diferenciar maiúsculas). Devolve
+  também produto inativo (a tela avisa); 404 "Produto não cadastrado".
+- `POST /api/stock/entries/batch` — `{ items: [{ productId, quantity }],
+  reference?, notes? }` (1..300 itens). Soma itens repetidos, trava os
+  produtos em ordem e grava tudo numa transação; produto inativo (400)
+  ou de outra empresa (404) cancela a entrada inteira. Qualquer usuário
+  autenticado (como `POST /api/stock/entries`).
+
+### Entrada automática da demonstração
+
+- `GET /api/auth/demo-login` — cria a sessão de `DEMO_AUTOLOGIN_EMAIL` e
+  redireciona para `/`. 404 se `DEMO_AUTOLOGIN_ENABLED` não for `true`,
+  se `NODE_ENV=production` ou se o acesso não vier do próprio computador.
+
 ### WhatsApp config
 
 - `PUT /api/whatsapp/config` aceita `readyTemplateId` (2 variáveis),

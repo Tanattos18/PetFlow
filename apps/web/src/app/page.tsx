@@ -8,6 +8,18 @@ import { fetchSession, type Session } from "../lib/session";
 
 const plannedModules = [
   {
+    name: "Frente de caixa",
+    description: "Venda pelo leitor de código de barras, em tela cheia, com troco e atalhos",
+    href: "/frente-de-caixa",
+    available: true,
+  },
+  {
+    name: "Entrada de estoque",
+    description: "Dê entrada na nota passando os produtos no leitor",
+    href: "/estoque/entrada",
+    available: true,
+  },
+  {
     name: "Produtos e estoque",
     description: "Catálogo, categorias, fornecedores e movimentações",
     href: "/produtos",

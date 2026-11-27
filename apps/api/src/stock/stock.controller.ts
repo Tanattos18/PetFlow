@@ -10,6 +10,8 @@ import {
 } from "@nestjs/common";
 import {
   createStockAdjustmentSchema,
+  createStockBatchEntrySchema,
+  type CreateStockBatchEntryInput,
   createStockMovementSchema,
   listMovementsQuerySchema,
   type CreateStockAdjustmentInput,
@@ -51,6 +53,15 @@ export class StockController {
     @Body(new ZodValidationPipe(createStockMovementSchema)) body: CreateStockMovementInput,
   ) {
     return this.stockService.move(auth, body, "IN");
+  }
+
+  /** Entrada de uma nota inteira (tudo ou nada) — tela "Entrada pelo leitor". */
+  @Post("entries/batch")
+  batchEntry(
+    @Auth() auth: AuthContext,
+    @Body(new ZodValidationPipe(createStockBatchEntrySchema)) body: CreateStockBatchEntryInput,
+  ) {
+    return this.stockService.batchEntry(auth, body);
   }
 
   @Post("exits")

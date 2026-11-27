@@ -2,6 +2,23 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [Não categorizado] - 2026-11-27 - Leitor de código de barras e scripts Windows
+
+### Adicionado
+
+- **Frente de caixa** (`/frente-de-caixa`): tela cheia para venda pelo
+  leitor — último item em destaque, lista com quantidades e valores,
+  total grande, `3*código`, bipe de sucesso/erro, formas de pagamento por
+  atalho (F5–F8), valor recebido e troco (F3), desconto (F4), finalizar
+  (F2), cancelar (F9), carrinho salvo no navegador.
+- **Entrada de estoque pelo leitor** (`/estoque/entrada`) com número da
+  nota e saldo antes/depois; `POST /api/stock/entries/batch`.
+- **Cadastro rápido** de produto quando o código não existe (admin).
+- `GET /api/products/lookup` (busca exata por código de barras/SKU).
+- `iniciar-petflow.bat`, `parar-petflow.bat`, `preparar-demonstracao.bat`
+  e entrada automática `GET /api/auth/demo-login` (desligada por padrão).
+- `tests/scanner.test.ts`, `tests/demo-login.test.ts`.
+
 ## [Etapa 10] - 2026-11-27 - Atendimento e saúde do pet
 
 Ideias trazidas da pesquisa de sistemas abertos de pet shop e clínica
