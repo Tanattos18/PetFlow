@@ -95,6 +95,25 @@ export class AuthController {
     return { ok: true };
   }
 
+  /**
+   * Entrada automática da demonstração: cria a sessão do usuário
+   * DEMO_AUTOLOGIN_EMAIL e redireciona para o painel. 404 se a flag estiver
+   * desligada, em produção ou se o acesso não vier do próprio computador.
+   */
+  @Public()
+  @Get("demo-login")
+  async demoLogin(@Req() request: Request, @Res() response: Response) {
+    const remote = request.socket.remoteAddress ?? "";
+    const loopback = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(remote);
+    if (!env.DEMO_AUTOLOGIN_ENABLED || env.NODE_ENV === "production" || !loopback) {
+      throw new NotFoundException("Recurso indisponível");
+    }
+
+    const token = await this.authService.demoLogin(env.DEMO_AUTOLOGIN_EMAIL, request);
+    this.authService.setSessionCookie(response, token);
+    response.redirect(302, "/");
+  }
+
   @Post("logout")
   @HttpCode(200)
   async logout(

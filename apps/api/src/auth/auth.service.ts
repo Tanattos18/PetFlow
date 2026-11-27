@@ -139,6 +139,25 @@ export class AuthService {
     return `${base}-${Date.now()}`;
   }
 
+  /**
+   * Sessão da entrada automática de demonstração (sem senha). Quem chama
+   * (AuthController.demoLogin) já validou flag, ambiente e loopback.
+   */
+  async demoLogin(email: string, request: Request) {
+    const candidates = await this.prisma.user.findMany({
+      where: { email, status: "ACTIVE", company: { status: "ACTIVE" } },
+      select: { id: true },
+    });
+    if (candidates.length !== 1) {
+      throw new NotFoundException(
+        candidates.length === 0
+          ? "Usuário de demonstração não encontrado — rode preparar-demonstracao.bat"
+          : "Usuário de demonstração existe em mais de uma empresa",
+      );
+    }
+    return this.createSession(candidates[0].id, request);
+  }
+
   private async createSession(userId: string, request: Request): Promise<string> {
     const token = randomBytes(32).toString("base64url");
     const tokenHash = createHash("sha256").update(token).digest("hex");

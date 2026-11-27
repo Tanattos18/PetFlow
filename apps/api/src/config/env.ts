@@ -31,6 +31,15 @@ const schema = z.object({
     .string()
     .optional()
     .transform((value) => value === "true"),
+  // Entrada automática da demonstração (GET /api/auth/demo-login): abre o
+  // painel já logado como DEMO_AUTOLOGIN_EMAIL, sem tela de login.
+  // Desligada por padrão; nunca funciona com NODE_ENV=production e só
+  // aceita acessos do próprio computador (loopback).
+  DEMO_AUTOLOGIN_ENABLED: z
+    .string()
+    .optional()
+    .transform((value) => value === "true"),
+  DEMO_AUTOLOGIN_EMAIL: z.string().trim().toLowerCase().email().default("admin@mundopet.test"),
   APP_ORIGINS: z.string().default("http://localhost:3000"),
   // WhatsApp (Etapa 6) — segredos somente aqui, nunca no frontend/Git
   WHATSAPP_PROVIDER: z.enum(["mock", "meta"]).default("mock"),
