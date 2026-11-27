@@ -11,6 +11,10 @@ microchip e alertas; carteira de saúde com lista de doses a vencer e
 lembrete de vacina no WhatsApp. Detalhes em `CHANGELOG.md` e
 `docs/architecture/API.md` (seção Etapa 10).
 
+Verificação: `npm test` 404/404 (19 arquivos, 24 novos em
+`tests/etapa10.test.ts`), `lint`, `typecheck` e `build` OK. Banco local
+deste ambiente: `saas_petshop` / `saas_petshop_test` (usuário `petflow`).
+
 Pendências da Etapa 10: vários serviços no mesmo agendamento (hoje é
 um serviço por agendamento; serviços extras entram na cobrança pelo
 PDV); foto do pet; histórico de peso; agendamento online pelo tutor;

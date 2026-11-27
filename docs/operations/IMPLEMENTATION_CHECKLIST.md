@@ -469,7 +469,9 @@ caixa/venda existente").
 - [x] Seed de demonstração com dados da Etapa 10
 - [x] `tests/etapa10.test.ts`
 - [x] `npm run lint`, `npm run typecheck`, `npm run build` OK
-- [ ] `npm test` no PostgreSQL (depende do `.env` local)
+- [x] `npm test` no PostgreSQL: 404/404 aprovados (19 arquivos; 24 novos)
+- [x] Banco de teste passa a ser `<banco do .env>_test` (antes fixo em
+      `petflow_test`, que nesta máquina pertence a outro sistema)
 
 ## Etapas futuras — módulos de negócio
 

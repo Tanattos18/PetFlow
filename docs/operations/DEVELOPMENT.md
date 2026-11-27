@@ -58,8 +58,12 @@ npm run db:migrate      # aplica migrations pendentes (usa DATABASE_URL)
 npm run db:validate     # valida o schema Prisma
 ```
 
-Testes criam/aplicam migrations no banco `petflow_test` automaticamente
-(`tests/global-setup.ts`).
+Testes aplicam migrations no banco `<banco do DATABASE_URL>_test`
+automaticamente (`tests/global-setup.ts`) — ex.: `petflow` → `petflow_test`.
+
+> **Atenção:** os testes **apagam todos os dados** desse banco a cada
+> execução. Use um banco exclusivo do projeto; nunca aponte o
+> `DATABASE_URL` para um banco cujo `_test` pertença a outro sistema.
 
 ### Bootstrap do primeiro administrador
 

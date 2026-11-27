@@ -9,9 +9,11 @@ export async function setup(): Promise<void> {
     throw new Error("DATABASE_URL ausente no ambiente para os testes.");
   }
 
+  // Mesmo critério de tests/setup-env.ts: <banco do .env>_test.
   const testUrl = base.replace(
-    /(postgresql:\/\/[^/]+\/)([^?]+)([\s\S]*)$/,
-    "$1petflow_test$3",
+    /(postgresql:\/\/[^/]+\/)([^?]+?)(?:_test)?(\?[\s\S]*)?$/,
+    (_match, prefix: string, name: string, query?: string) =>
+      `${prefix}${name}_test${query ?? ""}`,
   );
 
   process.env.DATABASE_URL = testUrl;

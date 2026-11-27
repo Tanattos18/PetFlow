@@ -7,10 +7,15 @@ if (!base) {
   process.exit(1);
 }
 
+/**
+ * Banco de teste = nome do banco do .env + "_test" (ex.: petflow → petflow_test).
+ * Os testes APAGAM esse banco: ele precisa ser exclusivo do projeto.
+ */
 export function testDatabaseUrl(): string {
   return base.replace(
-    /(postgresql:\/\/[^/]+\/)([^?]+)([\s\S]*)$/,
-    "$1petflow_test$3",
+    /(postgresql:\/\/[^/]+\/)([^?]+?)(?:_test)?(\?[\s\S]*)?$/,
+    (_match, prefix: string, name: string, query?: string) =>
+      `${prefix}${name}_test${query ?? ""}`,
   );
 }
 
