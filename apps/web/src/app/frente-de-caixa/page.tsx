@@ -352,6 +352,9 @@ export default function FrenteDeCaixaPage() {
           <Link href="/estoque/entrada" className="rounded-md border border-teal-500 px-3 py-1.5 hover:bg-teal-700">
             Entrada de estoque
           </Link>
+          <Link href="/etiquetas" className="rounded-md border border-teal-500 px-3 py-1.5 hover:bg-teal-700">
+            Etiquetas
+          </Link>
           <Link href="/pdv" className="rounded-md border border-teal-500 px-3 py-1.5 hover:bg-teal-700">
             PDV com serviços
           </Link>

@@ -17,7 +17,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - `GET /api/products/lookup` (busca exata por código de barras/SKU).
 - `iniciar-petflow.bat`, `parar-petflow.bat`, `preparar-demonstracao.bat`
   e entrada automática `GET /api/auth/demo-login` (desligada por padrão).
-- `tests/scanner.test.ts`, `tests/demo-login.test.ts`.
+- **Etiquetas** (`/etiquetas`): EAN-13 em SVG sem biblioteca externa
+  (`packages/shared/src/barcode.ts`), folha A4 com nome e preço, "Gerar
+  código" interno (faixa 2) para produto sem código.
+- Seed: produtos de exemplo com EAN-13 válido da faixa interna
+  (`2000000010014`...) em vez de `7891000…` (faixa de fabricante real).
+- `tests/scanner.test.ts`, `tests/demo-login.test.ts`, `tests/barcode.test.ts`.
 
 ## [Etapa 10] - 2026-11-27 - Atendimento e saúde do pet
 

@@ -20,6 +20,12 @@ const plannedModules = [
     available: true,
   },
   {
+    name: "Etiquetas",
+    description: "Imprima códigos de barras para produtos sem código e prateleiras",
+    href: "/etiquetas",
+    available: true,
+  },
+  {
     name: "Produtos e estoque",
     description: "Catálogo, categorias, fornecedores e movimentações",
     href: "/produtos",

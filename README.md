@@ -545,6 +545,7 @@ Na ordem recomendada:
 | `/agenda/quadro` | Quadro de banho e tosa do dia | todos |
 | `/frente-de-caixa` | Venda pelo leitor de código de barras (tela cheia, atalhos F2–F9, troco) | todos (cadastro rápido de produto: admin) |
 | `/estoque/entrada` | Entrada de nota passando os produtos no leitor | todos (cadastro rápido de produto: admin) |
+| `/etiquetas` | Etiquetas EAN-13 para imprimir (A4) e geração de código interno | todos (gerar código: admin) |
 | `/pets/[id]` | Ficha do pet e carteira de saúde | todos (excluir registro: admin) |
 | `/saude` | Vacinas e remédios atrasados ou a vencer | todos |
 | `/planos`, `/assinaturas` | Planos e assinaturas de clientes | admin escreve |

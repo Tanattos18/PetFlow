@@ -1,6 +1,7 @@
 import "../config/load-env";
 import bcrypt from "bcryptjs";
 import { PrismaClient } from "@prisma/client";
+import { internalEan13 } from "@petflow/shared";
 
 const prisma = new PrismaClient();
 const BCRYPT_ROUNDS = 12;
@@ -421,7 +422,9 @@ async function main() {
             name: row.name,
             description: row.description,
             sku: `SKU-${String(i + 1).padStart(3, "0")}`,
-            barcode: `7891000000${String(i + 1).padStart(4, "0")}`,
+            // EAN-13 válido na faixa interna da loja (2...): o leitor lê a
+            // etiqueta impressa em /etiquetas e não colide com embalagens reais.
+            barcode: internalEan13(1000 + i + 1),
             unit: row.unit,
             costPrice: row.cost,
             salePrice: row.price,

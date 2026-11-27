@@ -8,7 +8,7 @@ Data: 27/11/2026 · Branch: `etapa-10-atendimento-saude`
 
 | Verificação | Resultado |
 |---|---|
-| Testes automáticos (PostgreSQL real) | **414/414** aprovados, 21 arquivos |
+| Testes automáticos (PostgreSQL real) | **419/419** aprovados, 22 arquivos |
 | Lint, checagem de tipos, build | OK |
 | Rotas da API (empresa de demonstração) | 37/37 respondendo 200 |
 | Telas do painel abertas uma a uma | **39/39** sem erro, mais frente de caixa e entrada pelo leitor testadas com venda e entrada reais |
@@ -61,10 +61,16 @@ Data: 27/11/2026 · Branch: `etapa-10-atendimento-saude`
       dia em que os dados são carregados) e por fim `iniciar-petflow.bat`.
       Não crie uma segunda empresa com os mesmos e-mails: o login recusa
       e-mail repetido em duas empresas.
-- [ ] Ligar o leitor de código de barras (USB/Bluetooth em modo
-      teclado) e testar na frente de caixa. Sem leitor, digite o código
-      e Enter. Códigos da demonstração: `78910000000001` até
-      `78910000000032` (ex.: `78910000000001` = Ração Golden 15kg).
+- [ ] **A demonstração não usa nenhum dado da cliente**: tudo é da loja
+      fictícia "Mundo Pet".
+- [ ] **Imprimir as etiquetas** dos produtos de exemplo em `/etiquetas`
+      ("1 de cada" → Imprimir, folha A4 comum) e recortar. Os produtos de
+      exemplo têm EAN-13 da faixa interna da loja (`2000000010014` a
+      `2000000010328`), que qualquer leitor lê e que não coincide com
+      embalagens reais. Teste o leitor nessas etiquetas antes da reunião.
+- [ ] Se a cliente passar um produto real dela, o sistema abre o
+      **cadastro rápido** (nome, preço, unidades) e a venda segue — bom
+      momento para mostrar que o cadastro da loja dela é rápido.
 - [ ] Combinar com o cliente que o **WhatsApp está em modo simulado**
       (`WHATSAPP_PROVIDER=mock`): as mensagens aparecem na fila e no
       histórico, mas não chegam a um celular. Envio real exige conta
@@ -85,7 +91,8 @@ Conte uma história: **um dia no pet shop Mundo Pet.**
 
 0. **Frente de caixa com leitor (5 min) — abre a demonstração** —
    `/frente-de-caixa` (tela cheia). Passe 2–3 produtos no leitor: o item
-   aparece com preço, ler de novo soma a quantidade, `3*código` lança 3.
+   aparece com preço, ler de novo soma a quantidade, `3*código` lança 3
+   (use as etiquetas impressas em `/etiquetas`).
    Passe um código desconhecido para mostrar o cadastro rápido. F3,
    valor recebido → troco calculado; F2 finaliza e mostra o troco.
    Depois `/estoque/entrada`: passe os produtos de uma "nota", informe o
@@ -148,8 +155,8 @@ Referências: Open Source POS, PDV Completo (NFC-e/SAT/TEF), ERP Padaria
    vez. Economiza horas no recebimento de mercadoria.
 2. **Pagamento misto** (parte em dinheiro, parte no Pix/cartão) na mesma
    venda.
-3. **Etiquetas com código de barras** para produtos sem código e
-   prateleiras, impressas pelo sistema.
+3. ~~Etiquetas com código de barras~~ — entregue: `/etiquetas` (EAN-13,
+   folha A4, "Gerar código" interno para produto sem código).
 4. **Ração a granel / balança**: código de balança (EAN-13 começando com
    2, com peso ou preço embutido) lido direto no caixa.
 5. **Cupom em impressora térmica 80 mm** (ESC/POS) e abertura da gaveta
