@@ -8,6 +8,9 @@ import { WhatsAppProviderError } from "@petflow/whatsapp";
 import {
   APPOINTMENT_REMINDER_LEAD_DEFAULT,
   APPOINTMENT_REMINDER_VARIABLE_COUNT,
+  HEALTH_REMINDER_LEAD_DAYS_DEFAULT,
+  HEALTH_REMINDER_VARIABLE_COUNT,
+  PET_READY_VARIABLE_COUNT,
   templateVariableCount,
   type UpdateWhatsAppConfigInput,
   type UpdateWhatsAppConfigStatusInput,
@@ -42,6 +45,9 @@ export class WhatsAppConfigService {
         updatedAt: null,
         reminderTemplateId: null,
         reminderLeadMinutes: APPOINTMENT_REMINDER_LEAD_DEFAULT,
+        readyTemplateId: null,
+        healthReminderTemplateId: null,
+        healthReminderLeadDays: HEALTH_REMINDER_LEAD_DAYS_DEFAULT,
         provider: describe,
         webhook: {
           path: "/api/webhooks/whatsapp",
@@ -61,6 +67,9 @@ export class WhatsAppConfigService {
       updatedAt: config.updatedAt,
       reminderTemplateId: config.reminderTemplateId,
       reminderLeadMinutes: config.reminderLeadMinutes,
+      readyTemplateId: config.readyTemplateId,
+      healthReminderTemplateId: config.healthReminderTemplateId,
+      healthReminderLeadDays: config.healthReminderLeadDays,
       provider: describe,
       webhook: {
         path: "/api/webhooks/whatsapp",
@@ -90,8 +99,30 @@ export class WhatsAppConfigService {
       }
     }
 
+    await this.assertTemplateVariables(
+      auth,
+      input.readyTemplateId,
+      PET_READY_VARIABLE_COUNT,
+      "Template de pet pronto deve ter exatamente 2 variáveis ({{1}} pet, {{2}} serviço)",
+    );
+    await this.assertTemplateVariables(
+      auth,
+      input.healthReminderTemplateId,
+      HEALTH_REMINDER_VARIABLE_COUNT,
+      "Template de lembrete de saúde deve ter exatamente 3 variáveis ({{1}} pet, {{2}} vacina/remédio, {{3}} data)",
+    );
+
     const data = {
       ...(input.phoneNumberId !== undefined ? { phoneNumberId: input.phoneNumberId || null } : {}),
+      ...(input.readyTemplateId !== undefined
+        ? { readyTemplateId: input.readyTemplateId || null }
+        : {}),
+      ...(input.healthReminderTemplateId !== undefined
+        ? { healthReminderTemplateId: input.healthReminderTemplateId || null }
+        : {}),
+      ...(input.healthReminderLeadDays !== undefined
+        ? { healthReminderLeadDays: input.healthReminderLeadDays }
+        : {}),
       ...(input.wabaId !== undefined ? { wabaId: input.wabaId || null } : {}),
       ...(input.displayName !== undefined ? { displayName: input.displayName || null } : {}),
       ...(input.reminderTemplateId !== undefined
@@ -114,11 +145,34 @@ export class WhatsAppConfigService {
         reminderTemplateId: input.reminderTemplateId || null,
         reminderLeadMinutes:
           input.reminderLeadMinutes ?? APPOINTMENT_REMINDER_LEAD_DEFAULT,
+        readyTemplateId: input.readyTemplateId || null,
+        healthReminderTemplateId: input.healthReminderTemplateId || null,
+        healthReminderLeadDays:
+          input.healthReminderLeadDays ?? HEALTH_REMINDER_LEAD_DAYS_DEFAULT,
       },
       update: data,
     });
 
     return config;
+  }
+
+  private async assertTemplateVariables(
+    auth: AuthContext,
+    templateId: string | null | undefined,
+    expected: number,
+    message: string,
+  ) {
+    if (!templateId) return;
+    const template = await this.prisma.whatsAppTemplate.findFirst({
+      where: { id: templateId, companyId: auth.companyId },
+      select: { id: true, body: true },
+    });
+    if (!template) {
+      throw new BadRequestException("Template não encontrado");
+    }
+    if (templateVariableCount(template.body) !== expected) {
+      throw new BadRequestException(message);
+    }
   }
 
   async updateStatus(auth: AuthContext, input: UpdateWhatsAppConfigStatusInput) {

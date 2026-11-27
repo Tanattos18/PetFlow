@@ -15,7 +15,7 @@ export function printReceipt(sale: SaleDto, companyName: string): boolean {
       (item) => `
       <tr>
         <td>${escapeHtml(item.productName)}</td>
-        <td class="num">${Number(item.quantity)} ${productUnitLabels[item.unit]} × R$ ${Number(item.unitPrice).toFixed(2)}</td>
+        <td class="num">${Number(item.quantity)} ${item.kind === "SERVICE" ? "serv." : productUnitLabels[item.unit]} × R$ ${Number(item.unitPrice).toFixed(2)}</td>
         <td class="num">R$ ${Number(item.subtotal).toFixed(2)}</td>
       </tr>`,
     )

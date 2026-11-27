@@ -20,6 +20,9 @@ const emptyForm = {
   displayName: "",
   reminderTemplateId: "",
   reminderLeadMinutes: "1440",
+  readyTemplateId: "",
+  healthReminderTemplateId: "",
+  healthReminderLeadDays: "3",
 };
 
 const statusBadgeClass: Record<string, string> = {
@@ -42,7 +45,13 @@ export default function WhatsAppConfigPage() {
   const [pageError, setPageError] = useState<string | null>(null);
   const [health, setHealth] = useState<WhatsAppHealthResult | null>(null);
   const [checking, setChecking] = useState(false);
-  const [reminderTemplates, setReminderTemplates] = useState<WhatsAppTemplateDto[]>([]);
+  const [approvedTemplates, setApprovedTemplates] = useState<WhatsAppTemplateDto[]>([]);
+  const reminderTemplates = approvedTemplates.filter(
+    (template) => templateVariableCount(template.body) === 3,
+  );
+  const readyTemplates = approvedTemplates.filter(
+    (template) => templateVariableCount(template.body) === 2,
+  );
 
   const isAdmin = session?.user.role === "ADMIN";
 
@@ -56,6 +65,9 @@ export default function WhatsAppConfigPage() {
         displayName: data.displayName ?? "",
         reminderTemplateId: data.reminderTemplateId ?? "",
         reminderLeadMinutes: String(data.reminderLeadMinutes),
+        readyTemplateId: data.readyTemplateId ?? "",
+        healthReminderTemplateId: data.healthReminderTemplateId ?? "",
+        healthReminderLeadDays: String(data.healthReminderLeadDays),
       });
       setPageError(null);
     } catch (err) {
@@ -68,12 +80,8 @@ export default function WhatsAppConfigPage() {
     api<Paginated<WhatsAppTemplateDto>>(
       "/api/whatsapp/templates?pageSize=100&status=ACTIVE&approval=APPROVED",
     )
-      .then((page) =>
-        setReminderTemplates(
-          page.items.filter((template) => templateVariableCount(template.body) === 3),
-        ),
-      )
-      .catch(() => setReminderTemplates([]));
+      .then((page) => setApprovedTemplates(page.items))
+      .catch(() => setApprovedTemplates([]));
   }, [session]);
 
   useEffect(() => {
@@ -104,6 +112,9 @@ export default function WhatsAppConfigPage() {
           displayName: form.displayName.trim() || null,
           reminderTemplateId: form.reminderTemplateId.trim() || null,
           reminderLeadMinutes: Number(form.reminderLeadMinutes),
+          readyTemplateId: form.readyTemplateId || null,
+          healthReminderTemplateId: form.healthReminderTemplateId || null,
+          healthReminderLeadDays: Number(form.healthReminderLeadDays),
         }),
       });
       setNotice("Configuração salva.");
@@ -390,6 +401,75 @@ export default function WhatsAppConfigPage() {
               />
               <p className="mt-1 text-xs text-slate-500">
                 Entre 5 e 40320 minutos (1440 = 1 dia antes).
+              </p>
+            </div>
+            <div className="sm:col-span-2">
+              <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Aviso de pet pronto e lembrete de vacinas
+              </p>
+            </div>
+            <div>
+              <label htmlFor="wa-ready-template" className="mb-1 block text-sm text-slate-700">
+                Template &quot;pet pronto para buscar&quot;
+              </label>
+              <select
+                id="wa-ready-template"
+                value={form.readyTemplateId}
+                onChange={(event) => setForm({ ...form, readyTemplateId: event.target.value })}
+                className={inputClass}
+              >
+                <option value="">Nenhum (aviso desativado)</option>
+                {readyTemplates.map((template) => (
+                  <option key={template.id} value={template.id}>
+                    {template.name}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-slate-500">
+                Enviado quando o atendimento é marcado como pronto no quadro. Template aprovado com
+                2 variáveis: {"{{1}}"} pet e {"{{2}}"} serviço.
+              </p>
+            </div>
+            <div>
+              <label htmlFor="wa-health-template" className="mb-1 block text-sm text-slate-700">
+                Template de lembrete de vacina/remédio
+              </label>
+              <select
+                id="wa-health-template"
+                value={form.healthReminderTemplateId}
+                onChange={(event) =>
+                  setForm({ ...form, healthReminderTemplateId: event.target.value })
+                }
+                className={inputClass}
+              >
+                <option value="">Nenhum (lembretes desativados)</option>
+                {reminderTemplates.map((template) => (
+                  <option key={template.id} value={template.id}>
+                    {template.name}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-slate-500">
+                3 variáveis: {"{{1}}"} pet, {"{{2}}"} vacina/remédio e {"{{3}}"} data da próxima
+                dose.
+              </p>
+            </div>
+            <div>
+              <label htmlFor="wa-health-lead" className="mb-1 block text-sm text-slate-700">
+                Avisar quantos dias antes da dose
+              </label>
+              <input
+                id="wa-health-lead"
+                inputMode="numeric"
+                value={form.healthReminderLeadDays}
+                onChange={(event) =>
+                  setForm({ ...form, healthReminderLeadDays: event.target.value })
+                }
+                placeholder="3"
+                className={inputClass}
+              />
+              <p className="mt-1 text-xs text-slate-500">
+                Entre 0 e 60 dias. A mensagem sai às 9h do dia escolhido.
               </p>
             </div>
             <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500 sm:col-span-2">

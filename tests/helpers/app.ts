@@ -30,6 +30,7 @@ export async function resetDatabase(prisma: PrismaService): Promise<void> {
   await prisma.whatsAppTemplate.deleteMany();
   await prisma.cashMovement.deleteMany();
   await prisma.saleItem.deleteMany();
+  await prisma.petHealthRecord.deleteMany();
   await prisma.sale.deleteMany();
   await prisma.cashSession.deleteMany();
   await prisma.stockMovement.deleteMany();

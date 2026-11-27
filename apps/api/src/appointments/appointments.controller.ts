@@ -9,11 +9,13 @@ import {
   Query,
 } from "@nestjs/common";
 import {
+  appointmentBoardQuerySchema,
   cancelAppointmentSchema,
   createAppointmentSchema,
   listAppointmentsQuerySchema,
   updateAppointmentSchema,
   updateAppointmentStatusSchema,
+  type AppointmentBoardQuery,
   type CancelAppointmentInput,
   type CreateAppointmentInput,
   type ListAppointmentsQuery,
@@ -25,6 +27,7 @@ import { ZodValidationPipe } from "../common/pipes/zod-validation.pipe";
 import { AppointmentsService } from "./appointments.service";
 
 const listQueryPipe = new ZodValidationPipe(listAppointmentsQuerySchema);
+const boardQueryPipe = new ZodValidationPipe(appointmentBoardQuerySchema);
 
 /**
  * Operação diária: leitura e escrita com sessão autenticada (MEMBER
@@ -40,6 +43,18 @@ export class AppointmentsController {
   @Get()
   list(@Auth() auth: AuthContext, @Query(listQueryPipe) query: ListAppointmentsQuery) {
     return this.appointmentsService.list(auth, query);
+  }
+
+  /** Profissionais ativos (opções do campo "Profissional"). */
+  @Get("staff")
+  staff(@Auth() auth: AuthContext) {
+    return this.appointmentsService.listStaff(auth);
+  }
+
+  /** Quadro de banho e tosa do dia (colunas por etapa). */
+  @Get("board")
+  board(@Auth() auth: AuthContext, @Query(boardQueryPipe) query: AppointmentBoardQuery) {
+    return this.appointmentsService.board(auth, query.day, query.staffUserId);
   }
 
   @Get(":id")

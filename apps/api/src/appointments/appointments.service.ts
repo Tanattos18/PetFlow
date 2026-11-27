@@ -10,8 +10,11 @@ import { Prisma } from "@prisma/client";
 import { toE164 } from "@petflow/whatsapp";
 import {
   APPOINTMENT_BLOCKING_STATUSES,
+  APPOINTMENT_BOARD_STATUSES,
+  APPOINTMENT_PRE_ARRIVAL_STATUSES,
   APPOINTMENT_REMINDER_LEAD_DEFAULT,
   APPOINTMENT_REMINDER_VARIABLE_COUNT,
+  PET_READY_VARIABLE_COUNT,
   templateVariableCount,
   type CancelAppointmentInput,
   type CreateAppointmentInput,
@@ -22,6 +25,10 @@ import {
 import { PrismaService } from "../prisma/prisma.module";
 import { env } from "../config/env";
 import type { AuthContext } from "../common/decorators/auth.decorator";
+import {
+  resolveTemplateDelivery,
+  upsertPendingMessage,
+} from "../whatsapp/whatsapp-enqueue.helpers";
 
 const appointmentSelect = {
   id: true,
@@ -29,6 +36,7 @@ const appointmentSelect = {
   clientId: true,
   petId: true,
   serviceId: true,
+  staffUserId: true,
   startAt: true,
   endAt: true,
   startLocal: true,
@@ -37,23 +45,38 @@ const appointmentSelect = {
   notes: true,
   cancelReason: true,
   cancelledAt: true,
+  checkedInAt: true,
+  readyAt: true,
   createdAt: true,
   updatedAt: true,
   client: { select: { id: true, name: true, phone: true, mobile: true, status: true } },
-  pet: { select: { id: true, name: true, species: true } },
+  pet: {
+    select: { id: true, name: true, species: true, breed: true, size: true, alerts: true },
+  },
   service: { select: { id: true, name: true, price: true, status: true } },
+  staff: { select: { id: true, name: true } },
   createdBy: { select: { id: true, name: true } },
   cancelledBy: { select: { id: true, name: true } },
+  saleItems: {
+    where: { sale: { status: "COMPLETED" as const } },
+    select: { sale: { select: { id: true, receiptCode: true } } },
+    take: 1,
+  },
 } as const;
 
 type AppointmentRecord = Prisma.AppointmentGetPayload<{ select: typeof appointmentSelect }>;
 
 function formatAppointment(appointment: AppointmentRecord) {
+  const { saleItems, ...rest } = appointment;
+  const chargedSale = saleItems[0]?.sale;
   return {
-    ...appointment,
-    service: appointment.service
-      ? { ...appointment.service, price: appointment.service.price.toFixed(2) }
-      : appointment.service,
+    ...rest,
+    service: rest.service
+      ? { ...rest.service, price: rest.service.price.toFixed(2) }
+      : rest.service,
+    charge: chargedSale
+      ? { saleId: chargedSale.id, receiptCode: chargedSale.receiptCode }
+      : null,
   };
 }
 
@@ -85,6 +108,15 @@ function isTerminal(status: string): boolean {
   return status === "COMPLETED" || status === "CANCELLED" || status === "NO_SHOW";
 }
 
+function isPreArrival(status: string): boolean {
+  return (APPOINTMENT_PRE_ARRIVAL_STATUSES as readonly string[]).includes(status);
+}
+
+/** Posição no fluxo do atendimento — o status só avança. */
+function flowIndex(status: string): number {
+  return (APPOINTMENT_BOARD_STATUSES as readonly string[]).indexOf(status);
+}
+
 @Injectable()
 export class AppointmentsService {
   private readonly logger = new Logger(AppointmentsService.name);
@@ -106,6 +138,7 @@ export class AppointmentsService {
     if (query.clientId) andConditions.push({ clientId: query.clientId });
     if (query.petId) andConditions.push({ petId: query.petId });
     if (query.serviceId) andConditions.push({ serviceId: query.serviceId });
+    if (query.staffUserId) andConditions.push({ staffUserId: query.staffUserId });
     if (query.search) {
       andConditions.push({
         OR: [
@@ -153,9 +186,19 @@ export class AppointmentsService {
     return formatAppointment(appointment);
   }
 
+  /** Equipe ativa da empresa — opções de profissional na agenda. */
+  async listStaff(auth: AuthContext) {
+    return this.prisma.user.findMany({
+      where: { companyId: auth.companyId, status: "ACTIVE" },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    });
+  }
+
   async create(auth: AuthContext, input: CreateAppointmentInput) {
     const startAt = computeStartAt(input.startLocal, input.utcOffsetMinutes);
     const endAt = new Date(startAt.getTime() + input.durationMinutes * 60_000);
+    const staffUserId = input.staffUserId || null;
 
     if (startAt.getTime() < Date.now() - 60_000) {
       throw new BadRequestException("Não é possível agendar em horário no passado");
@@ -166,16 +209,18 @@ export class AppointmentsService {
       petId: input.petId ?? null,
       serviceId: input.serviceId,
     });
+    await this.assertStaff(auth, staffUserId);
 
     const created = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "Company" WHERE id = ${auth.companyId} FOR UPDATE`;
-      await this.assertNoConflict(tx, auth.companyId, startAt, endAt);
+      await this.assertNoConflict(tx, auth.companyId, staffUserId, startAt, endAt);
       return tx.appointment.create({
         data: {
           companyId: auth.companyId,
           clientId: input.clientId,
           petId: input.petId || null,
           serviceId: input.serviceId,
+          staffUserId,
           startAt,
           endAt,
           startLocal: input.startLocal,
@@ -215,6 +260,13 @@ export class AppointmentsService {
       await this.assertReferences(auth, { clientId, petId, serviceId });
     }
 
+    const staffChanged =
+      input.staffUserId !== undefined && (input.staffUserId || null) !== existing.staffUserId;
+    const staffUserId = staffChanged ? input.staffUserId || null : existing.staffUserId;
+    if (staffChanged) {
+      await this.assertStaff(auth, staffUserId);
+    }
+
     let startAt = existing.startAt;
     let startLocal = existing.startLocal;
     const timeTouched =
@@ -238,10 +290,18 @@ export class AppointmentsService {
       await tx.$queryRaw`SELECT id FROM "Company" WHERE id = ${auth.companyId} FOR UPDATE`;
 
       if (
+        staffChanged ||
         startAt.getTime() !== existing.startAt.getTime() ||
         endAt.getTime() !== existing.endAt.getTime()
       ) {
-        await this.assertNoConflict(tx, auth.companyId, startAt, endAt, existing.id);
+        await this.assertNoConflict(
+          tx,
+          auth.companyId,
+          staffUserId,
+          startAt,
+          endAt,
+          existing.id,
+        );
       }
 
       return tx.appointment.update({
@@ -250,6 +310,7 @@ export class AppointmentsService {
           ...(refsChanged
             ? { clientId, serviceId, petId }
             : {}),
+          ...(staffChanged ? { staffUserId } : {}),
           ...(timeTouched
             ? { startAt, endAt, startLocal, durationMinutes }
             : {}),
@@ -284,20 +345,56 @@ export class AppointmentsService {
         `Agendamento já encerrado (${existing.status}) — nenhuma transição é aceita`,
       );
     }
+    if (input.status === "NO_SHOW" && !isPreArrival(existing.status)) {
+      throw new ConflictException("O pet já chegou — não é possível marcar falta");
+    }
+    if (input.status !== "NO_SHOW" && flowIndex(input.status) <= flowIndex(existing.status)) {
+      throw new ConflictException(
+        `Agendamento já está em "${existing.status}" — o atendimento só avança`,
+      );
+    }
 
+    const now = new Date();
+    const arrived = !isPreArrival(input.status) && input.status !== "NO_SHOW";
     const updated = await this.prisma.appointment.update({
       where: { id: existing.id },
-      data: { status: input.status },
+      data: {
+        status: input.status,
+        ...(arrived && !existing.checkedInAt ? { checkedInAt: now } : {}),
+        ...(input.status === "READY" ? { readyAt: now } : {}),
+      },
       select: appointmentSelect,
     });
 
     const appointment = formatAppointment(updated);
     await this.syncReminder(
       appointment,
-      isTerminal(appointment.status) ? "cancel" : "sync",
+      isPreArrival(appointment.status) ? "sync" : "cancel",
       auth.userId,
     );
+    if (appointment.status === "READY") {
+      await this.notifyReady(appointment, auth.userId);
+    }
     return appointment;
+  }
+
+  /**
+   * Quadro do dia: agendamentos ativos do dia (por horário de parede),
+   * prontos para mostrar em colunas por etapa. Cancelados/falta ficam fora.
+   */
+  async board(auth: AuthContext, day: string, staffUserId?: string) {
+    const items = await this.prisma.appointment.findMany({
+      where: {
+        companyId: auth.companyId,
+        startLocal: { gte: `${day}T00:00`, lte: `${day}T23:59` },
+        status: { in: [...APPOINTMENT_BOARD_STATUSES] },
+        ...(staffUserId ? { staffUserId } : {}),
+      },
+      select: appointmentSelect,
+      orderBy: [{ startAt: "asc" }, { createdAt: "asc" }],
+      take: 300,
+    });
+    return { day, items: items.map(formatAppointment) };
   }
 
   async cancel(auth: AuthContext, id: string, input: CancelAppointmentInput) {
@@ -314,6 +411,16 @@ export class AppointmentsService {
         existing.status === "CANCELLED"
           ? "Agendamento já cancelado"
           : "Agendamento já encerrado — cancele antes de concluir",
+      );
+    }
+
+    const charged = await this.prisma.saleItem.findFirst({
+      where: { appointmentId: existing.id, sale: { status: "COMPLETED" } },
+      select: { sale: { select: { receiptCode: true } } },
+    });
+    if (charged) {
+      throw new ConflictException(
+        `Agendamento já cobrado na venda ${charged.sale.receiptCode} — cancele a venda antes`,
       );
     }
 
@@ -390,14 +497,30 @@ export class AppointmentsService {
     }
   }
 
+  private async assertStaff(auth: AuthContext, staffUserId: string | null) {
+    if (!staffUserId) return;
+    const staff = await this.prisma.user.findFirst({
+      where: { id: staffUserId, companyId: auth.companyId },
+      select: { id: true, status: true },
+    });
+    if (!staff) {
+      throw new BadRequestException("Profissional não encontrado");
+    }
+    if (staff.status !== "ACTIVE") {
+      throw new BadRequestException("Profissional está inativo");
+    }
+  }
+
   /**
-   * Conflito de empresa inteira: qualquer SCHEDULED/CONFIRMED sobreposto
-   * bloqueia (fim-início exato permitido). Exige lock da `Company` na
-   * transação chamadora (mesmo padrão da sessão de caixa).
+   * Conflito por profissional: qualquer agendamento ativo sobreposto do
+   * mesmo profissional bloqueia (fim-início exato permitido). Agendamentos
+   * sem profissional formam uma agenda única entre si (comportamento da
+   * Etapa 8). Exige lock da `Company` na transação chamadora.
    */
   private async assertNoConflict(
     tx: Prisma.TransactionClient,
     companyId: string,
+    staffUserId: string | null,
     startAt: Date,
     endAt: Date,
     excludeId?: string,
@@ -405,6 +528,7 @@ export class AppointmentsService {
     const clash = await tx.appointment.findFirst({
       where: {
         companyId,
+        staffUserId,
         status: { in: [...APPOINTMENT_BLOCKING_STATUSES] },
         ...(excludeId ? { id: { not: excludeId } } : {}),
         startAt: { lt: endAt },
@@ -415,7 +539,51 @@ export class AppointmentsService {
 
     if (clash) {
       throw new ConflictException(
-        "Horário indisponível: já existe um agendamento ocupando este período",
+        staffUserId
+          ? "Horário indisponível: este profissional já tem um agendamento neste período"
+          : "Horário indisponível: já existe um agendamento ocupando este período",
+      );
+    }
+  }
+
+  /**
+   * Aviso "seu pet está pronto" (template com {{1}} pet, {{2}} serviço),
+   * enviado na hora pela fila existente. Chave `appointment-ready:<id>`
+   * garante um único aviso por atendimento. Falhas só logam.
+   */
+  private async notifyReady(appointment: AppointmentDto, actingUserId: string) {
+    try {
+      const config = await this.prisma.whatsAppConfig.findUnique({
+        where: { companyId: appointment.companyId },
+        select: { readyTemplateId: true },
+      });
+      const delivery = await resolveTemplateDelivery(this.prisma, {
+        companyId: appointment.companyId,
+        templateId: config?.readyTemplateId,
+        expectedVariables: PET_READY_VARIABLE_COUNT,
+        client: appointment.client,
+        label: "pet pronto",
+      });
+      if (!delivery.ok) return;
+
+      await upsertPendingMessage(this.prisma, {
+        companyId: appointment.companyId,
+        clientId: appointment.client.id,
+        idempotencyKey: `appointment-ready:${appointment.id}`,
+        origin: "PET_READY",
+        delivery,
+        variables: [
+          appointment.pet?.name || appointment.client.name,
+          appointment.service?.name ?? "",
+        ],
+        nextAttemptAt: new Date(),
+        createdByUserId: actingUserId,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Falha ao enfileirar aviso de pet pronto ${appointment.id}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
       );
     }
   }
@@ -457,11 +625,13 @@ export class AppointmentsService {
         }
       };
 
-      if (action === "cancel" || isTerminal(appointment.status)) {
+      if (action === "cancel" || !isPreArrival(appointment.status)) {
         await cancelPending(
           appointment.status === "CANCELLED"
             ? "Agendamento cancelado"
-            : "Agendamento encerrado",
+            : isTerminal(appointment.status)
+              ? "Agendamento encerrado"
+              : "Pet já chegou ao atendimento",
         );
         return;
       }

@@ -2,6 +2,48 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [Etapa 10] - 2026-11-27 - Atendimento e saúde do pet
+
+Ideias trazidas da pesquisa de sistemas abertos de pet shop e clínica
+(OpenSalon, Openfront Vet Clinic, CuidaPet, Veterinaria SOS).
+
+### Adicionado
+
+- **Serviços no PDV** (`SaleItem.kind`, `serviceId`, `appointmentId`):
+  produto e serviço na mesma venda; cobrança de agendamento com
+  proteção contra cobrança dupla; aba "Serviços" e `/pdv?agendamento=`.
+- **Quadro de banho e tosa** (`/agenda/quadro`,
+  `GET /api/appointments/board`) com status `CHECKED_IN`,
+  `IN_PROGRESS`, `READY` e horários `checkedInAt`/`readyAt`.
+- **Aviso de pet pronto** no WhatsApp (origem `PET_READY`).
+- **Profissional no agendamento** (`staffUserId`) com conflito por
+  profissional e `GET /api/appointments/staff`.
+- **Ficha do pet** (`/pets/[id]`): `size`, `microchip`, `alerts`.
+- **Carteira de saúde** (`PetHealthRecord`), `/saude` com doses
+  atrasadas/a vencer e lembrete `HEALTH_REMINDER`.
+- Helper `whatsapp-enqueue.helpers.ts` (elegibilidade + fila
+  idempotente) compartilhado pelos novos avisos.
+- Seed de demonstração: tosadora, atendimentos de hoje em todas as
+  colunas do quadro (um cobrado no PDV), porte/microchip/alertas,
+  ~70 registros de saúde e templates no formato certo.
+- `tests/etapa10.test.ts`.
+
+### Alterado
+
+- Conflito de horário passou de "empresa inteira" para "por
+  profissional" (agendamentos sem profissional mantêm a regra antiga
+  entre si).
+- Status do agendamento só avança; `NO_SHOW` só antes da chegada;
+  agendamento cobrado não pode ser cancelado.
+- Migração `20261127150000_etapa10_atendimento_saude` (com `CHECK` de
+  integridade do item de venda).
+
+### Corrigido
+
+- Seed de demonstração apontava o lembrete de agendamento para um
+  template de 2 variáveis (o sistema exige 3) — lembretes nunca eram
+  gerados na base de demonstração.
+
 ## [Não categorizado] - 2026-10-10 - Seed de demonstração
 
 ### Adicionado

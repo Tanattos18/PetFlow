@@ -211,6 +211,24 @@ const PETS: PetRow[] = [
   { clientIndex: 23, name: "Salsicha", species: "DOG", breed: "Dachshund", sex: "MALE", birthYear: 2018, weight: 7.9, color: "Preto" },
 ];
 
+/** Porte derivado do peso (mesmas faixas dos rótulos do sistema). */
+function sizeFromWeight(weight: number): "MINI" | "SMALL" | "MEDIUM" | "LARGE" | "GIANT" {
+  if (weight < 3) return "MINI";
+  if (weight < 10) return "SMALL";
+  if (weight < 25) return "MEDIUM";
+  if (weight < 45) return "LARGE";
+  return "GIANT";
+}
+
+/** Alertas de manejo para a equipe (Etapa 10). */
+const PET_ALERTS: Record<string, string> = {
+  Rex: "Morde ao cortar unhas — usar focinheira",
+  Luke: "Reativo com outros cães — atender sozinho",
+  Salsicha: "Idoso, cardiopata — secador em temperatura baixa",
+  Mel: "Alérgica a shampoo com perfume",
+  Kiko: "Muito agitado, chega a tremer — falar baixo",
+};
+
 const PLAN_ROWS = [
   { name: "Banho Mensal Ilimitado", price: 189.9, durationDays: 30, description: "Banhos ilimitados por 30 dias" },
   { name: "Banho e Tosa 2x por semana", price: 299.9, durationDays: 30, description: "Duas sessões semanais de banho e tosa" },
@@ -463,6 +481,12 @@ async function main() {
             birthDate: new Date(Date.UTC(row.birthYear, randInt(0, 11), randInt(1, 28))),
             weight: row.weight,
             color: row.color,
+            size: row.species === "BIRD" ? null : sizeFromWeight(row.weight),
+            microchip:
+              row.species === "BIRD" || rnd() < 0.5
+                ? null
+                : `9851120${String(randInt(10_000_000, 99_999_999))}`,
+            alerts: PET_ALERTS[row.name] ?? null,
           },
         });
         allPetIds.push(created.id);
@@ -515,7 +539,17 @@ async function main() {
           role: "MEMBER",
         },
       });
-      counts.users = 1;
+      const groomer = await tx.user.create({
+        data: {
+          companyId,
+          name: "Carla Tosadora",
+          email: "tosadora@mundopet.test",
+          passwordHash: memberPassword,
+          role: "MEMBER",
+        },
+      });
+      counts.users = 2;
+      const staffCycle = [groomer.id, member.id];
 
       let openSession = await tx.cashSession.findFirst({
         where: { companyId, status: "OPEN" },
@@ -714,10 +748,26 @@ async function main() {
         time: string;
         clientIndex: number;
         serviceIndex: number;
-        status: "COMPLETED" | "SCHEDULED" | "CONFIRMED" | "CANCELLED" | "NO_SHOW";
+        status:
+          | "COMPLETED"
+          | "SCHEDULED"
+          | "CONFIRMED"
+          | "CHECKED_IN"
+          | "IN_PROGRESS"
+          | "READY"
+          | "CANCELLED"
+          | "NO_SHOW";
         notes?: string;
         cancelReason?: string;
+        /** Atendimento de hoje já cobrado no PDV (Etapa 10). */
+        charged?: boolean;
       }> = [
+        // Hoje — uma ficha em cada coluna do quadro de banho e tosa.
+        { day: 0, time: "08:30", clientIndex: 15, serviceIndex: 0, status: "COMPLETED", charged: true },
+        { day: 0, time: "09:30", clientIndex: 13, serviceIndex: 1, status: "READY" },
+        { day: 0, time: "10:00", clientIndex: 3, serviceIndex: 4, status: "IN_PROGRESS", notes: "Pelagem com nós no pescoço" },
+        { day: 0, time: "11:00", clientIndex: 19, serviceIndex: 0, status: "CHECKED_IN" },
+        { day: 0, time: "14:00", clientIndex: 21, serviceIndex: 3, status: "SCHEDULED" },
         { day: -14, time: "09:00", clientIndex: 0, serviceIndex: 1, status: "COMPLETED" },
         { day: -13, time: "10:30", clientIndex: 4, serviceIndex: 0, status: "COMPLETED", notes: "Tutor pediu tosa mais curta" },
         { day: -12, time: "14:00", clientIndex: 7, serviceIndex: 4, status: "COMPLETED" },
@@ -740,13 +790,18 @@ async function main() {
         { day: 11, time: "09:00", clientIndex: 17, serviceIndex: 6, status: "SCHEDULED" },
       ];
 
+      let staffTurn = 0;
       for (const spec of appointmentSpecs) {
         const clientId = clientIds[spec.clientIndex];
         const petsOfClient = petIdsByClient.get(clientId) ?? [];
         const service = SERVICES[spec.serviceIndex];
         const start = at(spec.day, spec.time);
         const end = new Date(start.getTime() + service.durationMinutes * 60_000);
-        await tx.appointment.create({
+        const arrived = !["SCHEDULED", "CONFIRMED", "CANCELLED", "NO_SHOW"].includes(spec.status);
+        // Hotel fica sem profissional; os demais alternam entre a equipe.
+        const staffUserId =
+          spec.serviceIndex === 7 ? null : staffCycle[staffTurn++ % staffCycle.length];
+        const appointment = await tx.appointment.create({
           data: {
             companyId,
             clientId,
@@ -757,15 +812,113 @@ async function main() {
             startLocal: wall(start),
             durationMinutes: service.durationMinutes,
             status: spec.status,
+            staffUserId,
             notes: spec.notes ?? null,
             cancelReason: spec.cancelReason ?? null,
             cancelledAt: spec.cancelReason ? at(spec.day, spec.time) : null,
             cancelledByUserId: spec.cancelReason ? admin.id : null,
+            checkedInAt: arrived ? start : null,
+            readyAt:
+              spec.status === "READY" || spec.status === "COMPLETED"
+                ? new Date(end.getTime() - 5 * 60_000)
+                : null,
             createdByUserId: admin.id,
           },
         });
+
+        if (spec.charged) {
+          const priceCents = Math.round(service.price * 100);
+          const paidAt = new Date(end.getTime() + 10 * 60_000);
+          const sale = await tx.sale.create({
+            data: {
+              companyId,
+              receiptCode: receiptCode(usedReceipts),
+              clientId,
+              subtotal: money(priceCents),
+              discount: 0,
+              total: money(priceCents),
+              paymentMethod: "PIX",
+              createdByUserId: member.id,
+              cashSessionId: openSession.id,
+              createdAt: paidAt,
+              items: {
+                create: {
+                  kind: "SERVICE",
+                  serviceId: serviceIds[spec.serviceIndex],
+                  appointmentId: appointment.id,
+                  productName: service.name,
+                  unit: "UNIDADE",
+                  unitPrice: service.price,
+                  quantity: 1,
+                  subtotal: money(priceCents),
+                },
+              },
+            },
+          });
+          await tx.cashMovement.create({
+            data: {
+              companyId,
+              cashSessionId: openSession.id,
+              type: "IN",
+              origin: "SALE",
+              inCash: false,
+              amount: money(priceCents),
+              description: `Venda ${sale.receiptCode}`,
+              saleId: sale.id,
+              createdByUserId: member.id,
+              createdAt: paidAt,
+            },
+          });
+          counts.sales = (counts.sales ?? 0) + 1;
+        }
       }
       counts.appointments = appointmentSpecs.length;
+
+      // Carteira de saúde (Etapa 10): vacina anual, antirrábica e antipulgas
+      // mensal — parte das doses já vencida e parte a vencer, para a tela
+      // "Vacinas e saúde" ter o que mostrar.
+      let healthCount = 0;
+      for (const [index, row] of PETS.entries()) {
+        if (row.species === "BIRD") continue;
+        const petId = allPetIds[index];
+        const vaccine = row.species === "DOG" ? "V10" : "V5 (quíntupla)";
+        // Espalha o vencimento entre -20 e +60 dias a partir de hoje.
+        const dueIn = ((index * 13) % 81) - 20;
+        const doses: Array<{
+          type: "VACCINE" | "ANTIPARASITIC" | "DEWORMER";
+          name: string;
+          appliedDay: number;
+          nextDay: number | null;
+        }> = [
+          { type: "VACCINE", name: vaccine, appliedDay: dueIn - 365, nextDay: dueIn },
+          { type: "VACCINE", name: "Antirrábica", appliedDay: dueIn - 340, nextDay: dueIn + 25 },
+        ];
+        if (row.species === "DOG") {
+          const flea = ((index * 7) % 40) - 10;
+          doses.push({ type: "ANTIPARASITIC", name: "Bravecto", appliedDay: flea - 90, nextDay: flea });
+        }
+        if (index % 3 === 0) {
+          doses.push({ type: "DEWORMER", name: "Drontal", appliedDay: -45, nextDay: null });
+        }
+        for (const dose of doses) {
+          if (dose.appliedDay > 0) continue;
+          await tx.petHealthRecord.create({
+            data: {
+              companyId,
+              petId,
+              type: dose.type,
+              name: dose.name,
+              appliedOn: wall(at(dose.appliedDay, "12:00")).slice(0, 10),
+              nextDueOn:
+                dose.nextDay === null ? null : wall(at(dose.nextDay, "12:00")).slice(0, 10),
+              notes: dose.type === "VACCINE" ? "Aplicada pela clínica parceira" : null,
+              createdByUserId: rnd() < 0.5 ? member.id : admin.id,
+            },
+          });
+          healthCount += 1;
+        }
+      }
+      counts.petHealthRecords = healthCount;
 
       const subSpecs: Array<{
         clientIndex: number;
@@ -914,6 +1067,25 @@ async function main() {
           approval: "PENDING_APPROVAL" as const,
           body: "Olá {{1}}! Seu agendamento de {{2}} está confirmado. Responda SIM para confirmar presença.",
         },
+        // Etapa 10 — templates no formato exigido por cada aviso automático.
+        {
+          name: "lembrete_agendamento",
+          category: "UTILITY" as const,
+          approval: "APPROVED" as const,
+          body: "Olá! Lembrete do Mundo Pet: {{1}} tem {{2}} marcado para {{3}}. Até lá!",
+        },
+        {
+          name: "pet_pronto_para_buscar",
+          category: "UTILITY" as const,
+          approval: "APPROVED" as const,
+          body: "Oba! {{1}} já está pronto ({{2}}) e esperando você aqui no Mundo Pet. 🐾",
+        },
+        {
+          name: "lembrete_vacina",
+          category: "UTILITY" as const,
+          approval: "APPROVED" as const,
+          body: "Olá! A {{2}} de {{1}} vence em {{3}}. Quer agendar a aplicação? — Mundo Pet",
+        },
       ];
       const templateIds: string[] = [];
       for (const row of templateRows) {
@@ -1039,15 +1211,24 @@ async function main() {
 
       await tx.whatsAppConfig.upsert({
         where: { companyId },
-        update: { reminderTemplateId: templateIds[0], reminderLeadMinutes: 1440 },
+        update: {
+          reminderTemplateId: templateIds[3],
+          reminderLeadMinutes: 1440,
+          readyTemplateId: templateIds[4],
+          healthReminderTemplateId: templateIds[5],
+          healthReminderLeadDays: 3,
+        },
         create: {
           companyId,
           status: "ACTIVE",
           phoneNumberId: "102938475610293",
           wabaId: "998877665544332211",
           displayName: "Mundo Pet",
-          reminderTemplateId: templateIds[0],
+          reminderTemplateId: templateIds[3],
           reminderLeadMinutes: 1440,
+          readyTemplateId: templateIds[4],
+          healthReminderTemplateId: templateIds[5],
+          healthReminderLeadDays: 3,
           lastHealthAt: new Date(),
         },
       });
@@ -1066,6 +1247,7 @@ async function main() {
   console.log("Contas de demonstração:");
   console.log(`  Admin:   ${admin.email} (senha: a já usada)`);
   console.log("  Membro:  atendente@mundopet.test / SenhaForte123!");
+  console.log("  Tosadora: tosadora@mundopet.test / SenhaForte123!");
 }
 
 main()

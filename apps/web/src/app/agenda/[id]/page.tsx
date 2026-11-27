@@ -7,21 +7,19 @@ import { api } from "../../../lib/api";
 import { fetchSession, type Session } from "../../../lib/session";
 import { formatLocalDateShort, formatLocalTime } from "../../../lib/format";
 import {
+  APPOINTMENT_TERMINAL,
+  appointmentNextStep,
+  appointmentStatusClasses,
   appointmentStatusLabels,
+  petSizeLabels,
+  petSpeciesLabels,
   type AppointmentActionStatus,
   type AppointmentDto,
   type AppointmentStatus,
 } from "../../../lib/types";
 
-const statusBadgeClass: Record<AppointmentStatus, string> = {
-  SCHEDULED: "rounded-full bg-sky-50 px-2 py-0.5 text-xs text-sky-700",
-  CONFIRMED: "rounded-full bg-teal-50 px-2 py-0.5 text-xs text-teal-700",
-  COMPLETED: "rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600",
-  CANCELLED: "rounded-full bg-red-50 px-2 py-0.5 text-xs text-red-700",
-  NO_SHOW: "rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-700",
-};
-
-const terminalStatuses: AppointmentStatus[] = ["COMPLETED", "CANCELLED", "NO_SHOW"];
+const statusBadgeClass = (status: AppointmentStatus) =>
+  `rounded-full px-2 py-0.5 text-xs ${appointmentStatusClasses[status]}`;
 
 const actionLabels: Array<{
   status: AppointmentActionStatus;
@@ -31,8 +29,8 @@ const actionLabels: Array<{
   { status: "CONFIRMED", label: "Confirmar", visibleWhen: ["SCHEDULED"] },
   {
     status: "COMPLETED",
-    label: "Concluir",
-    visibleWhen: ["SCHEDULED", "CONFIRMED"],
+    label: "Concluir sem cobrar",
+    visibleWhen: ["SCHEDULED", "CONFIRMED", "CHECKED_IN", "IN_PROGRESS"],
   },
   {
     status: "NO_SHOW",
@@ -140,8 +138,11 @@ export default function AgendamentoDetalhePage() {
     );
   }
 
-  const isTerminal = terminalStatuses.includes(appointment.status);
-  const canCancel = !isTerminal && appointment.status !== "CANCELLED";
+  const isTerminal = APPOINTMENT_TERMINAL.includes(appointment.status);
+  const canCancel = !isTerminal && !appointment.charge;
+  const canCharge =
+    !appointment.charge && appointment.status !== "CANCELLED" && appointment.status !== "NO_SHOW";
+  const nextStep = appointmentNextStep[appointment.status];
   const phone = appointment.client.phone || appointment.client.mobile;
 
   return (
@@ -186,9 +187,28 @@ export default function AgendamentoDetalhePage() {
       <div className="grid gap-4 rounded-lg border border-slate-200 bg-white p-6 shadow-sm sm:grid-cols-2">
         <div>
           <p className="text-xs uppercase text-slate-400">Status</p>
-          <span className={`mt-1 inline-block ${statusBadgeClass[appointment.status]}`}>
+          <span className={`mt-1 inline-block ${statusBadgeClass(appointment.status)}`}>
             {appointmentStatusLabels[appointment.status]}
           </span>
+        </div>
+        <div>
+          <p className="text-xs uppercase text-slate-400">Profissional</p>
+          <p className="mt-1 text-sm text-slate-800">{appointment.staff?.name ?? "—"}</p>
+        </div>
+        <div>
+          <p className="text-xs uppercase text-slate-400">Pagamento</p>
+          <p className="mt-1 text-sm text-slate-800">
+            {appointment.charge ? (
+              <Link
+                href={`/vendas/${appointment.charge.saleId}`}
+                className="text-teal-700 hover:underline"
+              >
+                Cobrado na venda {appointment.charge.receiptCode}
+              </Link>
+            ) : (
+              "Ainda não cobrado"
+            )}
+          </p>
         </div>
         <div>
           <p className="text-xs uppercase text-slate-400">Serviço</p>
@@ -208,10 +228,21 @@ export default function AgendamentoDetalhePage() {
         <div>
           <p className="text-xs uppercase text-slate-400">Pet</p>
           <p className="mt-1 text-sm text-slate-800">
-            {appointment.pet
-              ? `${appointment.pet.name} (${appointment.pet.species === "DOG" ? "Cachorro" : appointment.pet.species === "CAT" ? "Gato" : "Outro"})`
-              : "—"}
+            {appointment.pet ? (
+              <Link href={`/pets/${appointment.pet.id}`} className="text-teal-700 hover:underline">
+                {appointment.pet.name} ({petSpeciesLabels[appointment.pet.species]}
+                {appointment.pet.breed ? `, ${appointment.pet.breed}` : ""}
+                {appointment.pet.size ? `, ${petSizeLabels[appointment.pet.size]}` : ""})
+              </Link>
+            ) : (
+              "—"
+            )}
           </p>
+          {appointment.pet?.alerts && (
+            <p className="mt-1 rounded bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800">
+              Atenção: {appointment.pet.alerts}
+            </p>
+          )}
         </div>
         <div className="sm:col-span-2">
           <p className="text-xs uppercase text-slate-400">Observações</p>
@@ -233,8 +264,26 @@ export default function AgendamentoDetalhePage() {
         )}
       </div>
 
-      {(!isTerminal || canCancel) && (
+      {(!isTerminal || canCancel || canCharge) && (
         <div className="flex flex-wrap gap-2 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+          {nextStep && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void changeStatus(nextStep.status)}
+              className="rounded-md bg-teal-700 px-3 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-60"
+            >
+              {nextStep.label}
+            </button>
+          )}
+          {canCharge && (
+            <Link
+              href={`/pdv?agendamento=${appointment.id}`}
+              className="rounded-md border border-teal-700 px-3 py-2 text-sm font-medium text-teal-800 hover:bg-teal-50"
+            >
+              Cobrar no PDV
+            </Link>
+          )}
           {actionLabels
             .filter((action) => action.visibleWhen.includes(appointment.status))
             .map((action) => (

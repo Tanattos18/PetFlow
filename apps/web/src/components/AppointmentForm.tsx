@@ -8,6 +8,7 @@ import {
   type Paginated,
   type PetDto,
   type ServiceDto,
+  type StaffOptionDto,
 } from "../lib/types";
 
 interface AppointmentFormProps {
@@ -22,6 +23,8 @@ export function AppointmentForm({ initial, onSubmit, submitLabel }: AppointmentF
   const [clientId, setClientId] = useState(initial?.clientId ?? "");
   const [petId, setPetId] = useState(initial?.petId ?? "");
   const [serviceId, setServiceId] = useState(initial?.serviceId ?? "");
+  const [staffUserId, setStaffUserId] = useState(initial?.staffUserId ?? "");
+  const [staff, setStaff] = useState<StaffOptionDto[]>([]);
   const [startLocal, setStartLocal] = useState(initial?.startLocal ?? "");
   const [durationMinutes, setDurationMinutes] = useState(
     String(initial?.durationMinutes ?? ""),
@@ -39,10 +42,12 @@ export function AppointmentForm({ initial, onSubmit, submitLabel }: AppointmentF
     void Promise.all([
       api<Paginated<ClientDto>>("/api/clients?status=ACTIVE&pageSize=100"),
       api<Paginated<ServiceDto>>("/api/services?status=ACTIVE&pageSize=100"),
+      api<StaffOptionDto[]>("/api/appointments/staff"),
     ])
-      .then(([clientPage, servicePage]) => {
+      .then(([clientPage, servicePage, staffList]) => {
         setClients(clientPage.items);
         setServices(servicePage.items);
+        setStaff(staffList);
       })
       .catch(() => {
         setFormError("Não foi possível carregar clientes e serviços.");
@@ -103,6 +108,7 @@ export function AppointmentForm({ initial, onSubmit, submitLabel }: AppointmentF
         clientId,
         petId: petId || null,
         serviceId,
+        staffUserId: staffUserId || null,
         startLocal,
         utcOffsetMinutes: -new Date().getTimezoneOffset(),
         durationMinutes: duration,
@@ -126,6 +132,7 @@ export function AppointmentForm({ initial, onSubmit, submitLabel }: AppointmentF
 
   const inputClass =
     "w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none";
+  const selectedPet = pets.find((pet) => pet.id === petId);
 
   return (
     <form onSubmit={handleSubmit} noValidate className="grid gap-4 sm:grid-cols-2">
@@ -176,6 +183,11 @@ export function AppointmentForm({ initial, onSubmit, submitLabel }: AppointmentF
           ))}
         </select>
         {fieldErrors.petId && <p className="mt-1 text-xs text-red-600">{fieldErrors.petId}</p>}
+        {selectedPet?.alerts && (
+          <p className="mt-1 rounded bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800">
+            Atenção: {selectedPet.alerts}
+          </p>
+        )}
       </div>
       <div>
         <label htmlFor="appointment-service" className="mb-1 block text-sm text-slate-700">
@@ -199,6 +211,34 @@ export function AppointmentForm({ initial, onSubmit, submitLabel }: AppointmentF
         </select>
         {fieldErrors.serviceId && (
           <p className="mt-1 text-xs text-red-600">{fieldErrors.serviceId}</p>
+        )}
+      </div>
+      <div>
+        <label htmlFor="appointment-staff" className="mb-1 block text-sm text-slate-700">
+          Profissional
+        </label>
+        <select
+          id="appointment-staff"
+          value={staffUserId}
+          onChange={(event) => setStaffUserId(event.target.value)}
+          className={inputClass}
+        >
+          <option value="">Sem profissional definido</option>
+          {staff.map((member) => (
+            <option key={member.id} value={member.id}>
+              {member.name}
+            </option>
+          ))}
+          {initial?.staff && !staff.some((member) => member.id === initial.staff?.id) && (
+            <option value={initial.staff.id}>{initial.staff.name} (inativo)</option>
+          )}
+        </select>
+        <p className="mt-1 text-xs text-slate-500">
+          Cada profissional tem a própria agenda: horários iguais com pessoas diferentes são
+          permitidos.
+        </p>
+        {fieldErrors.staffUserId && (
+          <p className="mt-1 text-xs text-red-600">{fieldErrors.staffUserId}</p>
         )}
       </div>
       <div>

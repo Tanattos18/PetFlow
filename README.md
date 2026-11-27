@@ -3,11 +3,13 @@
 **SaaS de gestão para pet shops de pequeno porte.**
 Cadastros de clientes e animais, catálogo de serviços, produtos e estoque,
 vendas e ponto de venda, caixa e financeiro, agendamentos e assinaturas
-recorrentes — com permissões por perfil, isolamento total entre empresas e
-trilha de auditoria em cada operação.
+recorrentes, quadro de banho e tosa e carteira de saúde dos pets — com
+permissões por perfil, isolamento total entre empresas e trilha de auditoria
+em cada operação.
 
-> **Status:** 9 de 9 etapas concluídas (mais a fundação técnica do projeto).
-> Etapas 1–9 entregues e verificadas em 10/10/2026 (aguardando aprovação).
+> **Status:** 10 etapas concluídas (mais a fundação técnica do projeto).
+> Etapas 1–9 entregues em 10/10/2026; Etapa 10 (atendimento e saúde) em
+> 27/11/2026.
 > Roadmap do produto completo; próximos passos em
 > [`docs/operations/PROJECT_STATUS.md`](docs/operations/PROJECT_STATUS.md)
 > (pendências: CI/deploy, enforcement de billing, gateway etc.).
@@ -196,9 +198,39 @@ trilha de auditoria em cada operação.
   troca de plano, renovação ou cancelamento — a escrita do catálogo
   global fica para papel de plataforma (pendência registrada).
 
+### Etapa 10 — Atendimento e saúde do pet
+
+- **Serviços no PDV**: aba "Serviços" ao lado de "Produtos" — banho,
+  tosa e produtos na mesma conta; serviço não mexe em estoque e o preço
+  vem sempre do catálogo.
+- **Cobrar um atendimento**: botão "Cobrar" no quadro/detalhe abre o
+  PDV com o serviço e o tutor já preenchidos; o atendimento vira
+  "Concluído", fica vinculado à venda e **não pode ser cobrado duas
+  vezes** (cancelar a venda libera nova cobrança).
+- **Quadro de banho e tosa (`/agenda/quadro`)**: colunas A chegar →
+  Chegou → Em atendimento → Pronto para buscar → Entregue, com
+  atualização automática a cada 30 s e filtro por profissional. O
+  status só avança.
+- **Aviso "seu pet está pronto"** no WhatsApp ao marcar como pronto
+  (template de 2 variáveis, consentimento obrigatório, um aviso por
+  atendimento).
+- **Agenda por profissional**: cada agendamento pode ter um
+  profissional; horários iguais com pessoas diferentes são permitidos,
+  o mesmo profissional não pode ter dois atendimentos sobrepostos.
+- **Ficha do pet (`/pets/[id]`)**: porte, microchip (com busca) e
+  **alertas para a equipe** (ex.: "morde", "alérgico"), mostrados no
+  agendamento e no quadro.
+- **Carteira de saúde**: vacinas, vermífugo, antipulgas, remédios e
+  exames com data da próxima dose; atalhos (+30 dias, +1 ano) e
+  "Aplicar nova dose".
+- **Vacinas e saúde (`/saude`)**: doses atrasadas e a vencer (7/30/90
+  dias) com contato do tutor — só a dose mais recente de cada item conta.
+- **Lembrete de vacina no WhatsApp**: N dias antes da próxima dose,
+  às 9h (template de 3 variáveis); nova dose cancela o lembrete antigo.
+
 ---
 
-## Roadmap — as 9 etapas
+## Roadmap — as 10 etapas
 
 Antes das nove etapas de produto, a **fundação técnica** (Etapa 0) entregou o
 monorepo, o banco de dados, a automação de verificações e a documentação base —
@@ -215,6 +247,7 @@ concluída.
 | **7** | Dashboard e relatórios gerenciais | **Concluída** |
 | **8** | Agendamentos | **Concluída** |
 | **9** | Assinaturas e gestão comercial | **Concluída** |
+| **10** | Atendimento (quadro, serviços no PDV, profissionais) e saúde do pet | **Concluída** |
 
 > O escopo detalhado de cada etapa futura é definido no início da etapa
 > correspondente e registrado em
@@ -434,11 +467,17 @@ Na ordem recomendada:
 
 ### Agendar atendimentos
 
-1. `/agenda` → **novo** (`/agenda/novo`): cliente, pet, serviço, data e
-   hora — o sistema calcula a duração pelo serviço e **recusa horário
-   ocupado** (conflito de toda a empresa, fim-início exato é aceito).
-2. No detalhe (`/agenda/[id]`): confirmar, concluir, marcar
-   "não compareceu" ou cancelar com motivo.
+1. `/agenda` → **novo** (`/agenda/novo`): cliente, pet, serviço,
+   profissional (opcional), data e hora — o sistema calcula a duração
+   pelo serviço e **recusa horário ocupado** do mesmo profissional
+   (sem profissional, todos os "sem profissional" disputam a mesma
+   agenda; fim-início exato é aceito).
+2. No dia, use o **quadro** (`/agenda/quadro`): "Registrar chegada" →
+   "Iniciar atendimento" → "Marcar como pronto" (dispara o aviso no
+   WhatsApp) → "Cobrar" (abre o PDV) ou "Entregue ao tutor".
+3. No detalhe (`/agenda/[id]`): confirmar, avançar etapa, cobrar,
+   marcar "não compareceu" (só antes da chegada) ou cancelar com
+   motivo (atendimento já cobrado não pode ser cancelado).
 3. **Lembrete automático**: em `/whatsapp`, selecione um template
    aprovado com exatamente 3 variáveis, defina a antecedência (em
    minutos) e garanta o consentimento (`OPTED_IN`) do cliente na ficha
@@ -495,6 +534,9 @@ Na ordem recomendada:
 | `/pdv`, `/vendas` | Vender e histórico (cancelar: admin) | todos |
 | `/caixa`, `/caixa/*`, `/financeiro` | Turnos, movimentos e resumo | admin opera, todos leem |
 | `/agenda` | Agendamentos do dia | todos |
+| `/agenda/quadro` | Quadro de banho e tosa do dia | todos |
+| `/pets/[id]` | Ficha do pet e carteira de saúde | todos (excluir registro: admin) |
+| `/saude` | Vacinas e remédios atrasados ou a vencer | todos |
 | `/planos`, `/assinaturas` | Planos e assinaturas de clientes | admin escreve |
 | `/faturamento` | Plano da empresa no PetFlow | admin |
 | `/whatsapp`, `/whatsapp/*` | Config, templates, consentimento e envios | admin (leitura: todos) |

@@ -2,6 +2,22 @@
 
 ## Etapa atual
 
+**Etapa 10 — Atendimento e saúde do pet** — CONCLUÍDA (2026-11-27).
+
+Entregas: serviços no PDV e cobrança de agendamento; quadro de banho e
+tosa com status chegou/em atendimento/pronto; aviso "pet pronto" no
+WhatsApp; profissional por agendamento; ficha do pet com porte,
+microchip e alertas; carteira de saúde com lista de doses a vencer e
+lembrete de vacina no WhatsApp. Detalhes em `CHANGELOG.md` e
+`docs/architecture/API.md` (seção Etapa 10).
+
+Pendências da Etapa 10: vários serviços no mesmo agendamento (hoje é
+um serviço por agendamento; serviços extras entram na cobrança pelo
+PDV); foto do pet; histórico de peso; agendamento online pelo tutor;
+pacotes/fidelidade; hotel e creche; validade/lote de produtos; táxi dog.
+
+## Etapa anterior
+
 **Etapa 9 — Assinaturas e gestão comercial** — CONCLUÍDA.
 
 **Pós-Etapa 9 (2026-10-10)** — entregas de acesso e demonstração
@@ -148,10 +164,10 @@ com auto-login e login em seguida, slug único, 409 e-mail duplicado,
   apenas 11 dígitos) — avaliar em etapa avançada.
 - Duplicidade de clientes: janela de corrida aceita (sem unique duro de
   `nameKey`).
-- Itens de serviço em vendas/PDV: continua fora; venda de serviço
-  segue pelo catálogo de produtos (decisão registrada na Etapa 8).
-- Agenda: visão por dia apenas (semana/mês, recorrência, profissionais
-  e horário de funcionamento ficam para etapa futura).
+- ~~Itens de serviço em vendas/PDV~~ — entregue na Etapa 10.
+- Agenda: visão por dia e quadro do dia (semana/mês, recorrência e
+  horário de funcionamento ficam para etapa futura; profissionais
+  entregues na Etapa 10).
 - Lembretes: antecipação fixa por empresa (sem janela de silêncio
   por cliente nem lembrete de confirmação pós-atendimento).
 - Gráficos avançados (biblioteca, tooltips, zoom): introduzir

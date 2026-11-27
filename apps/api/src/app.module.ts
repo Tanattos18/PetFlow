@@ -12,6 +12,7 @@ import { SalesModule } from "./sales/sales.module";
 import { CashModule } from "./cash/cash.module";
 import { ClientsModule } from "./clients/clients.module";
 import { PetsModule } from "./pets/pets.module";
+import { PetHealthModule } from "./pet-health/pet-health.module";
 import { ServicesModule } from "./services/services.module";
 import { AppointmentsModule } from "./appointments/appointments.module";
 import { SubscriptionsModule } from "./subscriptions/subscriptions.module";
@@ -33,6 +34,7 @@ import { AuthGuard } from "./common/guards/auth.guard";
     CashModule,
     ClientsModule,
     PetsModule,
+    PetHealthModule,
     ServicesModule,
     AppointmentsModule,
     SubscriptionsModule,

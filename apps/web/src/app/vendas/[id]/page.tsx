@@ -237,7 +237,7 @@ export default function VendaDetalhePage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
-                <th className="py-2 text-left">Produto</th>
+                <th className="py-2 text-left">Item</th>
                 <th className="py-2 text-right">Qtd</th>
                 <th className="py-2 text-right">Unitário</th>
                 <th className="py-2 text-right">Subtotal</th>
@@ -248,12 +248,18 @@ export default function VendaDetalhePage() {
                 <tr key={item.id} className="border-b border-slate-100">
                   <td className="py-2 text-slate-800">
                     {item.productName}
+                    {item.kind === "SERVICE" && (
+                      <span className="ml-2 rounded bg-violet-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-violet-800">
+                        Serviço
+                      </span>
+                    )}
                     {item.productSku && (
                       <span className="ml-1 text-xs text-slate-400">({item.productSku})</span>
                     )}
                   </td>
                   <td className="py-2 text-right text-slate-600">
-                    {Number(item.quantity)} {productUnitLabels[item.unit]}
+                    {Number(item.quantity)}{" "}
+                    {item.kind === "SERVICE" ? "serv." : productUnitLabels[item.unit]}
                   </td>
                   <td className="py-2 text-right text-slate-600">
                     R$ {Number(item.unitPrice).toFixed(2)}

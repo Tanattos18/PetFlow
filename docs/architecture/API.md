@@ -416,6 +416,65 @@ Comportamentos importantes:
 - Sem gateway e sem enforcement de limites por plano ainda — a
   assinatura é registro de comercial (pendências registradas).
 
+## Etapa 10 — atendimento e saúde
+
+### Vendas com serviço
+
+- `POST /api/sales` — item ganhou `kind` (`PRODUCT` padrão |
+  `SERVICE`). Serviço: `serviceId` obrigatório, quantidade inteira,
+  sem `productId`, sem baixa de estoque. `appointmentId` (só em
+  serviço, quantidade 1) cobra o agendamento: mesmo serviço e mesmo
+  cliente (venda sem cliente herda o tutor), agendamento não
+  cancelado/falta e ainda não cobrado em venda concluída (409 com o
+  código da venda). Ordem de lock: caixa → agendamentos → produtos.
+  O agendamento vira `COMPLETED` e o lembrete pendente é cancelado.
+- `SaleItem` retorna `kind`, `serviceId`, `appointmentId`;
+  cancelamento devolve estoque só dos produtos.
+
+### Agendamentos
+
+- Novos status: `CHECKED_IN`, `IN_PROGRESS`, `READY` (ocupam horário).
+  `PATCH /:id/status` aceita `CONFIRMED | CHECKED_IN | IN_PROGRESS |
+  READY | COMPLETED | NO_SHOW`; o fluxo só avança (409) e `NO_SHOW` só
+  antes da chegada. Grava `checkedInAt`/`readyAt`.
+- `staffUserId` opcional em criar/editar/listar (usuário ativo da
+  empresa; 400 caso contrário). Conflito por profissional.
+- `GET /api/appointments/staff` — equipe ativa `{ id, name }`.
+- `GET /api/appointments/board?day=YYYY-MM-DD[&staffUserId=]` —
+  agendamentos do dia sem cancelados/falta.
+- Resposta inclui `staff`, `charge` (`{ saleId, receiptCode }` ou
+  null), `checkedInAt`, `readyAt` e `pet.{breed,size,alerts}`.
+- `POST /:id/cancel` → 409 se o atendimento já foi cobrado.
+- Ao entrar em `READY`, enfileira `PET_READY`
+  (`appointment-ready:<id>`) se houver template (2 variáveis),
+  telefone e consentimento.
+
+### Carteira de saúde
+
+| Método | Rota | Acesso |
+|---|---|---|
+| GET | `/api/pets/:petId/health` | sessão |
+| POST | `/api/pets/:petId/health` | sessão (pet ativo) |
+| PATCH | `/api/pet-health/:id` | sessão |
+| DELETE | `/api/pet-health/:id` | ADMIN |
+| GET | `/api/pet-health/due?days=30&today=YYYY-MM-DD` | sessão |
+
+- Corpo: `type` (`VACCINE|DEWORMER|ANTIPARASITIC|MEDICATION|EXAM|OTHER`),
+  `name`, `appliedOn` (não futuro), `nextDueOn` (> aplicação),
+  `notes`, `utcOffsetMinutes` (horário do lembrete).
+- `due` devolve só a dose mais recente de cada item (pet + tipo +
+  nome sem diferenciar maiúsculas), pets/tutores ativos, com
+  `daysUntilDue` e `overdue`.
+- Lembrete `HEALTH_REMINDER` (`health-reminder:<id>`) às 9h locais,
+  `healthReminderLeadDays` antes; nova dose do mesmo item cancela o
+  anterior; remover a próxima dose ou excluir cancela.
+
+### WhatsApp config
+
+- `PUT /api/whatsapp/config` aceita `readyTemplateId` (2 variáveis),
+  `healthReminderTemplateId` (3 variáveis) e `healthReminderLeadDays`
+  (0..60).
+
 ## Padrão para módulos futuros
 
 1. Modelo sempre com `companyId` + FK `Restrict` e índices por empresa.

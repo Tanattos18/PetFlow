@@ -35,7 +35,10 @@ const saleSelect = {
   items: {
     select: {
       id: true,
+      kind: true,
       productId: true,
+      serviceId: true,
+      appointmentId: true,
       productName: true,
       productSku: true,
       unit: true,
@@ -83,34 +86,102 @@ interface LockedProduct {
   stockQuantity: Prisma.Decimal;
 }
 
+interface LockedAppointment {
+  id: string;
+  clientId: string;
+  serviceId: string;
+  status: string;
+}
+
+interface SaleLine {
+  kind: "PRODUCT" | "SERVICE";
+  productId: string | null;
+  serviceId: string | null;
+  appointmentId: string | null;
+  name: string;
+  sku: string | null;
+  unit: ProductUnit;
+  quantity: Prisma.Decimal;
+  unitPrice: Prisma.Decimal;
+  lineSubtotal: Prisma.Decimal;
+}
+
 @Injectable()
 export class SalesService {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
   async create(auth: AuthContext, input: CreateSaleInput) {
+    // Produtos: quantidades somadas por produto (uma linha por produto).
     const quantities = new Map<string, Prisma.Decimal>();
     for (const item of input.items) {
+      if (item.kind !== "PRODUCT" || !item.productId) continue;
       const current = quantities.get(item.productId) ?? new Prisma.Decimal(0);
       quantities.set(item.productId, current.plus(new Prisma.Decimal(item.quantity)));
     }
 
+    // Serviços: cada linha mantida (agendamentos diferentes viram linhas
+    // diferentes); um mesmo agendamento não pode aparecer duas vezes.
+    const serviceItems = input.items.filter((item) => item.kind === "SERVICE");
+    const appointmentIds = serviceItems
+      .map((item) => item.appointmentId)
+      .filter((id): id is string => Boolean(id));
+    if (new Set(appointmentIds).size !== appointmentIds.length) {
+      throw new BadRequestException("O mesmo agendamento foi incluído mais de uma vez");
+    }
+
     const sortedProductIds = [...quantities.keys()].sort();
+    const sortedAppointmentIds = [...appointmentIds].sort();
     const discount = new Prisma.Decimal(input.discount);
 
     try {
       return await this.prisma.$transaction(async (tx) => {
-        // Ordem de lock: sessão de caixa → produtos ordenados (sem deadlock).
+        // Ordem de lock: sessão de caixa → agendamentos → produtos (sem deadlock).
         const cashSession = await lockOpenCashSession(
           tx,
           auth.companyId,
           "registrar vendas",
         );
 
+        let clientId = input.clientId ?? null;
+
+        const appointments = new Map<string, LockedAppointment>();
+        for (const appointmentId of sortedAppointmentIds) {
+          const rows = await tx.$queryRaw<LockedAppointment[]>`
+            SELECT id, "clientId", "serviceId", status::text AS status
+            FROM "Appointment"
+            WHERE id = ${appointmentId} AND "companyId" = ${auth.companyId}
+            FOR UPDATE`;
+          const row = rows[0];
+          if (!row) {
+            throw new NotFoundException("Agendamento não encontrado");
+          }
+          if (row.status === "CANCELLED" || row.status === "NO_SHOW") {
+            throw new BadRequestException(
+              "Agendamento cancelado ou sem comparecimento não pode ser cobrado",
+            );
+          }
+          const charged = await tx.saleItem.findFirst({
+            where: { appointmentId: row.id, sale: { status: "COMPLETED" } },
+            select: { sale: { select: { receiptCode: true } } },
+          });
+          if (charged) {
+            throw new ConflictException(
+              `Agendamento já cobrado na venda ${charged.sale.receiptCode}`,
+            );
+          }
+          // Venda sem cliente herda o tutor do agendamento.
+          clientId = clientId ?? row.clientId;
+          if (row.clientId !== clientId) {
+            throw new BadRequestException("Agendamento pertence a outro cliente");
+          }
+          appointments.set(row.id, row);
+        }
+
         // Cliente é opcional; leitura simples (sem FOR UPDATE, sem risco de
         // deadlock) feita antes dos locks de produto.
-        if (input.clientId) {
+        if (clientId) {
           const client = await tx.client.findFirst({
-            where: { id: input.clientId, companyId: auth.companyId },
+            where: { id: clientId, companyId: auth.companyId },
             select: { id: true, status: true },
           });
           if (!client) {
@@ -120,6 +191,16 @@ export class SalesService {
             throw new BadRequestException("Cliente está inativo");
           }
         }
+
+        const serviceIds = [...new Set(serviceItems.map((item) => item.serviceId as string))];
+        const services = new Map(
+          (
+            await tx.service.findMany({
+              where: { id: { in: serviceIds }, companyId: auth.companyId },
+              select: { id: true, name: true, price: true, status: true },
+            })
+          ).map((service) => [service.id, service]),
+        );
 
         const products = new Map<string, LockedProduct>();
 
@@ -141,12 +222,7 @@ export class SalesService {
         }
 
         let subtotal = new Prisma.Decimal(0);
-        const lines: Array<{
-          product: LockedProduct;
-          quantity: Prisma.Decimal;
-          unitPrice: Prisma.Decimal;
-          lineSubtotal: Prisma.Decimal;
-        }> = [];
+        const lines: SaleLine[] = [];
 
         for (const productId of sortedProductIds) {
           const product = products.get(productId);
@@ -164,7 +240,52 @@ export class SalesService {
           const unitPrice = new Prisma.Decimal(product.salePrice);
           const lineSubtotal = unitPrice.times(quantity);
           subtotal = subtotal.plus(lineSubtotal);
-          lines.push({ product, quantity, unitPrice, lineSubtotal });
+          lines.push({
+            kind: "PRODUCT",
+            productId: product.id,
+            serviceId: null,
+            appointmentId: null,
+            name: product.name,
+            sku: product.sku,
+            unit: product.unit,
+            quantity,
+            unitPrice,
+            lineSubtotal,
+          });
+        }
+
+        for (const item of serviceItems) {
+          const service = services.get(item.serviceId as string);
+          if (!service) {
+            throw new NotFoundException("Serviço não encontrado");
+          }
+          const appointment = item.appointmentId
+            ? appointments.get(item.appointmentId)
+            : undefined;
+          if (appointment && appointment.serviceId !== service.id) {
+            throw new BadRequestException("Serviço informado não é o do agendamento");
+          }
+          // Serviço inativo ainda pode ser cobrado quando vem de um agendamento já feito.
+          if (service.status !== "ACTIVE" && !appointment) {
+            throw new BadRequestException(`Serviço "${service.name}" está inativo`);
+          }
+
+          const quantity = new Prisma.Decimal(item.quantity);
+          const unitPrice = new Prisma.Decimal(service.price);
+          const lineSubtotal = unitPrice.times(quantity);
+          subtotal = subtotal.plus(lineSubtotal);
+          lines.push({
+            kind: "SERVICE",
+            productId: null,
+            serviceId: service.id,
+            appointmentId: appointment?.id ?? null,
+            name: service.name,
+            sku: null,
+            unit: "UNIDADE",
+            quantity,
+            unitPrice,
+            lineSubtotal,
+          });
         }
 
         if (discount.gt(subtotal)) {
@@ -178,7 +299,7 @@ export class SalesService {
           data: {
             companyId: auth.companyId,
             receiptCode,
-            clientId: input.clientId ?? null,
+            clientId,
             clientRequestId: input.clientRequestId ?? null,
             subtotal,
             discount,
@@ -189,10 +310,13 @@ export class SalesService {
             cashSessionId: cashSession.id,
             items: {
               create: lines.map((line) => ({
-                productId: line.product.id,
-                productName: line.product.name,
-                productSku: line.product.sku,
-                unit: line.product.unit,
+                kind: line.kind,
+                productId: line.productId,
+                serviceId: line.serviceId,
+                appointmentId: line.appointmentId,
+                productName: line.name,
+                productSku: line.sku,
+                unit: line.unit,
                 unitPrice: line.unitPrice,
                 quantity: line.quantity,
                 subtotal: line.lineSubtotal,
@@ -203,19 +327,43 @@ export class SalesService {
         });
 
         for (const line of lines) {
+          if (line.kind !== "PRODUCT" || !line.productId) continue;
           await tx.product.update({
-            where: { id: line.product.id },
+            where: { id: line.productId },
             data: { stockQuantity: { decrement: line.quantity } },
           });
           await tx.stockMovement.create({
             data: {
               companyId: auth.companyId,
-              productId: line.product.id,
+              productId: line.productId,
               type: "OUT",
               quantity: line.quantity,
               notes: `Venda ${receiptCode}`,
               reference: receiptCode,
               createdByUserId: auth.userId,
+            },
+          });
+        }
+
+        // Cobrar o agendamento encerra o atendimento e descarta lembrete pendente.
+        for (const appointment of appointments.values()) {
+          if (appointment.status !== "COMPLETED") {
+            await tx.appointment.update({
+              where: { id: appointment.id },
+              data: { status: "COMPLETED" },
+            });
+          }
+          await tx.whatsAppMessage.updateMany({
+            where: {
+              companyId: auth.companyId,
+              idempotencyKey: `appointment-reminder:${appointment.id}`,
+              status: "PENDING",
+            },
+            data: {
+              status: "CANCELLED",
+              cancelReason: "Agendamento encerrado",
+              cancelledByUserId: auth.userId,
+              nextAttemptAt: null,
             },
           });
         }
@@ -314,7 +462,7 @@ export class SalesService {
           status: true,
           total: true,
           paymentMethod: true,
-          items: { select: { productId: true, quantity: true } },
+          items: { select: { kind: true, productId: true, quantity: true } },
         },
       });
 
@@ -331,7 +479,12 @@ export class SalesService {
         "cancelar vendas",
       );
 
-      const sortedProductIds = [...new Set(sale.items.map((item) => item.productId))].sort();
+      // Só produtos voltam ao estoque; serviços não têm saldo.
+      const productItems = sale.items.filter(
+        (item): item is typeof item & { productId: string } =>
+          item.kind === "PRODUCT" && item.productId !== null,
+      );
+      const sortedProductIds = [...new Set(productItems.map((item) => item.productId))].sort();
 
       for (const productId of sortedProductIds) {
         await tx.$queryRaw`
@@ -354,7 +507,7 @@ export class SalesService {
         throw new ConflictException("Venda já cancelada");
       }
 
-      for (const item of sale.items) {
+      for (const item of productItems) {
         await tx.product.update({
           where: { id: item.productId },
           data: { stockQuantity: { increment: item.quantity } },

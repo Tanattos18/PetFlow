@@ -54,7 +54,8 @@ export function Receipt({
               <tr key={item.id}>
                 <td className="py-1 pr-2">{item.productName}</td>
                 <td className="whitespace-nowrap py-1 text-right">
-                  {Number(item.quantity)} {productUnitLabels[item.unit]}
+                  {Number(item.quantity)}{" "}
+                  {item.kind === "SERVICE" ? "serv." : productUnitLabels[item.unit]}
                 </td>
                 <td className="py-1 text-right">R$ {Number(item.subtotal).toFixed(2)}</td>
               </tr>

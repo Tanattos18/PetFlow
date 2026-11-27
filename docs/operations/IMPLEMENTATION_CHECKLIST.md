@@ -456,6 +456,21 @@ caixa/venda existente").
        ARCHITECTURE, README, IMPLEMENTATION_CHECKLIST)
 - [x] Commit e push (ver PROJECT_STATUS — Git)
 
+## Etapa 10 — Atendimento e saúde do pet (2026-11-27)
+
+- [x] Pesquisa de sistemas de pet shop no GitHub e lista priorizada de melhorias
+- [x] Migration `20261127150000_etapa10_atendimento_saude` + `db:validate`
+- [x] Serviços no PDV e cobrança de agendamento (sem cobrança dupla)
+- [x] Fluxo chegou → em atendimento → pronto → entregue e quadro do dia
+- [x] Aviso "pet pronto" no WhatsApp
+- [x] Profissional por agendamento com conflito por profissional
+- [x] Ficha do pet (porte, microchip, alertas) e página `/pets/[id]`
+- [x] Carteira de saúde, `/saude` e lembrete de vacina no WhatsApp
+- [x] Seed de demonstração com dados da Etapa 10
+- [x] `tests/etapa10.test.ts`
+- [x] `npm run lint`, `npm run typecheck`, `npm run build` OK
+- [ ] `npm test` no PostgreSQL (depende do `.env` local)
+
 ## Etapas futuras — módulos de negócio
 
 - [x] Cadastro de clientes e animais (Etapa 5)

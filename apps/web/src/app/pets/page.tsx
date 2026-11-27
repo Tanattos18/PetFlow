@@ -7,11 +7,13 @@ import { api, ApiError } from "../../lib/api";
 import { fetchSession, type Session } from "../../lib/session";
 import {
   petSexLabels,
+  petSizeLabels,
   petSpeciesLabels,
   type ClientDto,
   type Paginated,
   type PetDto,
   type PetSex,
+  type PetSize,
   type PetSpecies,
 } from "../../lib/types";
 
@@ -24,6 +26,9 @@ const emptyForm = {
   birthDate: "",
   weight: "",
   color: "",
+  size: "" as "" | PetSize,
+  microchip: "",
+  alerts: "",
   notes: "",
 };
 
@@ -102,6 +107,9 @@ export default function PetsPage() {
       birthDate: pet.birthDate ?? "",
       weight: pet.weight ?? "",
       color: pet.color ?? "",
+      size: pet.size ?? "",
+      microchip: pet.microchip ?? "",
+      alerts: pet.alerts ?? "",
       notes: pet.notes ?? "",
     });
     setFieldErrors({});
@@ -141,6 +149,9 @@ export default function PetsPage() {
         birthDate: form.birthDate || null,
         weight: form.weight.trim() || null,
         color: form.color.trim() || null,
+        size: form.size || null,
+        microchip: form.microchip.trim() || null,
+        alerts: form.alerts.trim() || null,
         notes: form.notes.trim() || null,
       };
       if (editingId) {
@@ -357,6 +368,53 @@ export default function PetsPage() {
               className={inputClass}
             />
           </div>
+          <div>
+            <label htmlFor="pet-size" className="mb-1 block text-sm text-slate-700">
+              Porte
+            </label>
+            <select
+              id="pet-size"
+              value={form.size}
+              onChange={(event) => setForm({ ...form, size: event.target.value as "" | PetSize })}
+              className={inputClass}
+            >
+              <option value="">Não informado</option>
+              {(Object.keys(petSizeLabels) as PetSize[]).map((size) => (
+                <option key={size} value={size}>
+                  {petSizeLabels[size]}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="pet-microchip" className="mb-1 block text-sm text-slate-700">
+              Microchip
+            </label>
+            <input
+              id="pet-microchip"
+              value={form.microchip}
+              onChange={(event) => setForm({ ...form, microchip: event.target.value })}
+              className={inputClass}
+            />
+            {fieldErrors.microchip && (
+              <p className="mt-1 text-xs text-red-600">{fieldErrors.microchip}</p>
+            )}
+          </div>
+          <div className="sm:col-span-2">
+            <label htmlFor="pet-alerts" className="mb-1 block text-sm text-slate-700">
+              Alertas para a equipe
+            </label>
+            <input
+              id="pet-alerts"
+              value={form.alerts}
+              onChange={(event) => setForm({ ...form, alerts: event.target.value })}
+              placeholder="Ex.: morde na pata, alérgico a shampoo X, idoso"
+              className={inputClass}
+            />
+            {fieldErrors.alerts && (
+              <p className="mt-1 text-xs text-red-600">{fieldErrors.alerts}</p>
+            )}
+          </div>
           <div className="sm:col-span-2 lg:col-span-4">
             <label htmlFor="pet-notes" className="mb-1 block text-sm text-slate-700">
               Observações
@@ -403,7 +461,7 @@ export default function PetsPage() {
           id="pet-search"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Nome do pet, raça ou responsável"
+          placeholder="Nome do pet, raça, microchip ou responsável"
           className="w-full max-w-xs rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
         />
         <select
@@ -446,7 +504,19 @@ export default function PetsPage() {
           <tbody>
             {pets.map((pet) => (
               <tr key={pet.id} className="border-b border-slate-100">
-                <td className="px-4 py-3 font-medium text-slate-800">{pet.name}</td>
+                <td className="px-4 py-3 font-medium text-slate-800">
+                  <Link href={`/pets/${pet.id}`} className="text-teal-700 hover:underline">
+                    {pet.name}
+                  </Link>
+                  {pet.alerts && (
+                    <span
+                      title={pet.alerts}
+                      className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-800"
+                    >
+                      Alerta
+                    </span>
+                  )}
+                </td>
                 <td className="px-4 py-3 text-slate-600">{petSpeciesLabels[pet.species]}</td>
                 <td className="px-4 py-3 text-slate-600">
                   {pet.client ? (
@@ -476,6 +546,9 @@ export default function PetsPage() {
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex gap-3 text-xs font-medium">
+                    <Link href={`/pets/${pet.id}`} className="text-teal-700 hover:underline">
+                      Ficha e vacinas
+                    </Link>
                     <button
                       type="button"
                       onClick={() => startEdit(pet)}

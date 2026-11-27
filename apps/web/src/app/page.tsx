@@ -62,6 +62,18 @@ const plannedModules = [
     available: true,
   },
   {
+    name: "Quadro do dia",
+    description: "Chegou, em atendimento, pronto para buscar — e cobrança no PDV",
+    href: "/agenda/quadro",
+    available: true,
+  },
+  {
+    name: "Vacinas e saúde",
+    description: "Carteira de saúde dos pets e doses atrasadas ou a vencer",
+    href: "/saude",
+    available: true,
+  },
+  {
     name: "Assinaturas",
     description: "Planos recorrentes e assinaturas de clientes",
     href: "/assinaturas",

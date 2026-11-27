@@ -12,6 +12,7 @@ import {
   todayLocal,
 } from "../../lib/format";
 import {
+  appointmentStatusClasses,
   appointmentStatusLabels,
   type AppointmentDto,
   type AppointmentStatus,
@@ -19,14 +20,6 @@ import {
 } from "../../lib/types";
 
 const pageSize = 20;
-
-const statusBadgeClass: Record<AppointmentStatus, string> = {
-  SCHEDULED: "rounded-full bg-sky-50 px-2 py-0.5 text-xs text-sky-700",
-  CONFIRMED: "rounded-full bg-teal-50 px-2 py-0.5 text-xs text-teal-700",
-  COMPLETED: "rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600",
-  CANCELLED: "rounded-full bg-red-50 px-2 py-0.5 text-xs text-red-700",
-  NO_SHOW: "rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-700",
-};
 
 export default function AgendaPage() {
   const router = useRouter();
@@ -115,6 +108,12 @@ export default function AgendaPage() {
             className="rounded-md bg-teal-700 px-3 py-2 text-sm font-medium text-white hover:bg-teal-800"
           >
             Novo agendamento
+          </Link>
+          <Link
+            href="/agenda/quadro"
+            className="rounded-md border border-teal-700 px-3 py-2 text-sm font-medium text-teal-800 hover:bg-teal-50"
+          >
+            Quadro do dia
           </Link>
           <Link
             href="/"
@@ -217,6 +216,7 @@ export default function AgendaPage() {
               <th className="px-4 py-3">Cliente</th>
               <th className="px-4 py-3">Pet</th>
               <th className="px-4 py-3">Serviço</th>
+              <th className="px-4 py-3">Profissional</th>
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3 text-right">Ação</th>
             </tr>
@@ -233,8 +233,11 @@ export default function AgendaPage() {
                 <td className="px-4 py-3 text-slate-600">{appointment.client.name}</td>
                 <td className="px-4 py-3 text-slate-600">{appointment.pet?.name ?? "—"}</td>
                 <td className="px-4 py-3 text-slate-600">{appointment.service.name}</td>
+                <td className="px-4 py-3 text-slate-600">{appointment.staff?.name ?? "—"}</td>
                 <td className="px-4 py-3">
-                  <span className={statusBadgeClass[appointment.status]}>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-xs ${appointmentStatusClasses[appointment.status]}`}
+                  >
                     {appointmentStatusLabels[appointment.status]}
                   </span>
                 </td>
@@ -250,7 +253,7 @@ export default function AgendaPage() {
             ))}
             {!appointments.length && (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
+                <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
                   Nenhum agendamento para este dia.
                 </td>
               </tr>

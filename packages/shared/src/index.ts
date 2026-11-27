@@ -294,16 +294,75 @@ export const saleStatusLabels: Record<SaleStatus, string> = {
   CANCELLED: "Cancelada",
 };
 
-export const createSaleItemSchema = z.object({
-  productId: z.string().trim().min(1, "Produto é obrigatório").max(60),
-  quantity: positiveQuantityFieldSchema,
-});
+export const saleItemKindSchema = z.enum(["PRODUCT", "SERVICE"]);
+export type SaleItemKind = z.infer<typeof saleItemKindSchema>;
+
+export const saleItemKindLabels: Record<SaleItemKind, string> = {
+  PRODUCT: "Produto",
+  SERVICE: "Serviço",
+};
+
+const optionalIdField = z.string().trim().min(1).max(60).optional().nullable();
+
+/**
+ * Item de venda: produto (baixa estoque) ou serviço (banho, tosa...).
+ * Serviço pode apontar o agendamento que está sendo cobrado — nesse caso
+ * a quantidade é sempre 1 e o agendamento fica vinculado à venda.
+ * Sem `kind`, o item é tratado como produto (compatível com a Etapa 3).
+ */
+export const createSaleItemSchema = z
+  .object({
+    kind: saleItemKindSchema.default("PRODUCT"),
+    productId: optionalIdField,
+    serviceId: optionalIdField,
+    appointmentId: optionalIdField,
+    quantity: positiveQuantityFieldSchema,
+  })
+  .superRefine((value, ctx) => {
+    if (value.kind === "PRODUCT") {
+      if (!value.productId) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["productId"], message: "Produto é obrigatório" });
+      }
+      if (value.serviceId || value.appointmentId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["serviceId"],
+          message: "Item de produto não aceita serviço ou agendamento",
+        });
+      }
+      return;
+    }
+    if (!value.serviceId) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["serviceId"], message: "Serviço é obrigatório" });
+    }
+    if (value.productId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["productId"],
+        message: "Item de serviço não aceita produto",
+      });
+    }
+    if (!Number.isInteger(Number(value.quantity))) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["quantity"],
+        message: "Quantidade de serviço deve ser um número inteiro",
+      });
+    }
+    if (value.appointmentId && Number(value.quantity) !== 1) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["quantity"],
+        message: "Serviço de agendamento é cobrado com quantidade 1",
+      });
+    }
+  });
 export type CreateSaleItemInput = z.infer<typeof createSaleItemSchema>;
 
 export const createSaleSchema = z.object({
   items: z
     .array(createSaleItemSchema)
-    .min(1, "Informe ao menos um produto")
+    .min(1, "Informe ao menos um item")
     .max(100, "Venda pode ter no máximo 100 itens distintos"),
   discount: priceFieldSchema.default("0"),
   paymentMethod: paymentMethodSchema,
@@ -473,6 +532,17 @@ export const petSexLabels: Record<PetSex, string> = {
   UNKNOWN: "Não informado",
 };
 
+export const petSizeSchema = z.enum(["MINI", "SMALL", "MEDIUM", "LARGE", "GIANT"]);
+export type PetSize = z.infer<typeof petSizeSchema>;
+
+export const petSizeLabels: Record<PetSize, string> = {
+  MINI: "Mini (até 3 kg)",
+  SMALL: "Pequeno (3 a 10 kg)",
+  MEDIUM: "Médio (10 a 25 kg)",
+  LARGE: "Grande (25 a 45 kg)",
+  GIANT: "Gigante (acima de 45 kg)",
+};
+
 export function normalizePhone(value: string): string {
   return value.replace(/\D+/g, "");
 }
@@ -540,6 +610,15 @@ const petBaseSchema = z.object({
   birthDate: dateField.optional().nullable(),
   weight: weightField.optional().nullable(),
   color: optionalText(60),
+  size: petSizeSchema.optional().nullable(),
+  microchip: z
+    .string()
+    .trim()
+    .max(30, "Microchip deve ter no máximo 30 caracteres")
+    .optional()
+    .nullable(),
+  /** Avisos que a equipe precisa ver antes de atender (ex.: morde, alérgico). */
+  alerts: optionalText(300),
   notes: optionalText(500),
 });
 
@@ -628,6 +707,14 @@ export const updateWhatsAppConfigSchema = z.object({
     .int("Antecedência deve ser um número inteiro de minutos")
     .min(5, "Antecedência mínima de 5 minutos")
     .max(40320, "Antecedência máxima de 28 dias (40320 minutos)")
+    .optional(),
+  readyTemplateId: z.string().trim().max(60).optional().nullable(),
+  healthReminderTemplateId: z.string().trim().max(60).optional().nullable(),
+  healthReminderLeadDays: z.coerce
+    .number()
+    .int("Antecedência deve ser um número inteiro de dias")
+    .min(0, "Antecedência mínima de 0 dias")
+    .max(60, "Antecedência máxima de 60 dias")
     .optional(),
 });
 export type UpdateWhatsAppConfigInput = z.infer<typeof updateWhatsAppConfigSchema>;
@@ -789,7 +876,12 @@ export const whatsappMessageStatusLabels: Record<WhatsAppMessageStatus, string> 
   CANCELLED: "Cancelada",
 };
 
-export const whatsappMessageOriginSchema = z.enum(["MANUAL", "SERVICE_REMINDER"]);
+export const whatsappMessageOriginSchema = z.enum([
+  "MANUAL",
+  "SERVICE_REMINDER",
+  "PET_READY",
+  "HEALTH_REMINDER",
+]);
 export type WhatsAppMessageOrigin = z.infer<typeof whatsappMessageOriginSchema>;
 
 export const createWhatsAppMessageSchema = z.object({
@@ -923,6 +1015,9 @@ export type WhatsAppReportQuery = z.infer<typeof whatsappReportQuerySchema>;
 export const appointmentStatusSchema = z.enum([
   "SCHEDULED",
   "CONFIRMED",
+  "CHECKED_IN",
+  "IN_PROGRESS",
+  "READY",
   "COMPLETED",
   "CANCELLED",
   "NO_SHOW",
@@ -932,16 +1027,44 @@ export type AppointmentStatus = z.infer<typeof appointmentStatusSchema>;
 export const appointmentStatusLabels: Record<AppointmentStatus, string> = {
   SCHEDULED: "Agendado",
   CONFIRMED: "Confirmado",
+  CHECKED_IN: "Chegou",
+  IN_PROGRESS: "Em atendimento",
+  READY: "Pronto para buscar",
   COMPLETED: "Concluído",
   CANCELLED: "Cancelado",
   NO_SHOW: "Não compareceu",
 };
 
-/** Status que ocupam horário (bloqueiam conflito na empresa inteira). */
+/**
+ * Status que ocupam horário. O conflito é verificado por profissional
+ * (agendamentos sem profissional disputam entre si a mesma agenda).
+ */
 export const APPOINTMENT_BLOCKING_STATUSES: readonly AppointmentStatus[] = [
   "SCHEDULED",
   "CONFIRMED",
+  "CHECKED_IN",
+  "IN_PROGRESS",
+  "READY",
 ];
+
+/** Antes da chegada do pet — só aqui o lembrete e o "não compareceu" valem. */
+export const APPOINTMENT_PRE_ARRIVAL_STATUSES: readonly AppointmentStatus[] = [
+  "SCHEDULED",
+  "CONFIRMED",
+];
+
+/** Colunas do quadro de banho e tosa do dia, na ordem do fluxo. */
+export const APPOINTMENT_BOARD_STATUSES: readonly AppointmentStatus[] = [
+  "SCHEDULED",
+  "CONFIRMED",
+  "CHECKED_IN",
+  "IN_PROGRESS",
+  "READY",
+  "COMPLETED",
+];
+
+/** Aviso "pet pronto" exige template com exatamente 2 variáveis (pet, serviço). */
+export const PET_READY_VARIABLE_COUNT = 2;
 
 /** Status finais — nenhuma transição posterior é aceita. */
 export const APPOINTMENT_TERMINAL_STATUSES: readonly AppointmentStatus[] = [
@@ -974,6 +1097,7 @@ export const createAppointmentSchema = z.object({
   clientId: z.string().trim().min(1, "Cliente é obrigatório").max(60),
   petId: z.string().trim().max(60).optional().nullable(),
   serviceId: z.string().trim().min(1, "Serviço é obrigatório").max(60),
+  staffUserId: z.string().trim().max(60).optional().nullable(),
   startLocal: localDateTimeField,
   utcOffsetMinutes: z.coerce
     .number()
@@ -993,7 +1117,7 @@ export const updateAppointmentSchema = createAppointmentSchema.partial();
 export type UpdateAppointmentInput = z.infer<typeof updateAppointmentSchema>;
 
 export const updateAppointmentStatusSchema = z.object({
-  status: z.enum(["CONFIRMED", "COMPLETED", "NO_SHOW"]),
+  status: z.enum(["CONFIRMED", "CHECKED_IN", "IN_PROGRESS", "READY", "COMPLETED", "NO_SHOW"]),
 });
 export type UpdateAppointmentStatusInput = z.infer<
   typeof updateAppointmentStatusSchema
@@ -1016,10 +1140,17 @@ export const listAppointmentsQuerySchema = paginationQuerySchema
     clientId: z.string().trim().max(60).optional(),
     petId: z.string().trim().max(60).optional(),
     serviceId: z.string().trim().max(60).optional(),
+    staffUserId: z.string().trim().max(60).optional(),
     search: z.string().trim().max(120).optional(),
   })
   .superRefine(checkReportPeriod);
 export type ListAppointmentsQuery = z.infer<typeof listAppointmentsQuerySchema>;
+
+export const appointmentBoardQuerySchema = z.object({
+  day: reportDateField,
+  staffUserId: z.string().trim().max(60).optional(),
+});
+export type AppointmentBoardQuery = z.infer<typeof appointmentBoardQuerySchema>;
 
 // ---------------------------------------------------------------------------
 // Etapa 9 — assinaturas e gestão comercial
@@ -1124,3 +1255,80 @@ export const cancelTenantSubscriptionSchema = z.object({
 export type CancelTenantSubscriptionInput = z.infer<
   typeof cancelTenantSubscriptionSchema
 >;
+
+// ---------------------------------------------------------------------------
+// Etapa 10 — carteira de saúde do pet
+// ---------------------------------------------------------------------------
+
+export const petHealthTypeSchema = z.enum([
+  "VACCINE",
+  "DEWORMER",
+  "ANTIPARASITIC",
+  "MEDICATION",
+  "EXAM",
+  "OTHER",
+]);
+export type PetHealthType = z.infer<typeof petHealthTypeSchema>;
+
+export const petHealthTypeLabels: Record<PetHealthType, string> = {
+  VACCINE: "Vacina",
+  DEWORMER: "Vermífugo",
+  ANTIPARASITIC: "Antipulgas/carrapatos",
+  MEDICATION: "Medicamento",
+  EXAM: "Exame",
+  OTHER: "Outro",
+};
+
+/** Lembrete de saúde exige template com exatamente 3 variáveis (pet, item, data). */
+export const HEALTH_REMINDER_VARIABLE_COUNT = 3;
+export const HEALTH_REMINDER_LEAD_DAYS_DEFAULT = 3;
+/** Hora local (de parede) em que o lembrete de saúde é enviado. */
+export const HEALTH_REMINDER_SEND_HOUR = 9;
+
+const petHealthBaseSchema = z.object({
+  type: petHealthTypeSchema,
+  name: z.string().trim().min(2, "Nome deve ter ao menos 2 caracteres").max(120),
+  appliedOn: reportDateField,
+  nextDueOn: reportDateField.optional().nullable(),
+  notes: optionalText(500),
+  /** Fuso de quem registra (min, leste-positivo; Brasil: -180) — horário do lembrete. */
+  utcOffsetMinutes: z.coerce.number().int().min(-840).max(840).optional(),
+});
+
+function checkPetHealthDates(
+  value: { appliedOn?: string; nextDueOn?: string | null },
+  ctx: z.RefinementCtx,
+) {
+  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  if (value.appliedOn && value.appliedOn > tomorrow) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["appliedOn"],
+      message: "Data de aplicação não pode ser no futuro",
+    });
+  }
+  if (value.appliedOn && value.nextDueOn && value.nextDueOn <= value.appliedOn) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["nextDueOn"],
+      message: "Próxima dose deve ser depois da data de aplicação",
+    });
+  }
+}
+
+export const createPetHealthRecordSchema = petHealthBaseSchema.superRefine(checkPetHealthDates);
+export type CreatePetHealthRecordInput = z.infer<typeof createPetHealthRecordSchema>;
+
+export const updatePetHealthRecordSchema = petHealthBaseSchema
+  .partial()
+  .superRefine(checkPetHealthDates);
+export type UpdatePetHealthRecordInput = z.infer<typeof updatePetHealthRecordSchema>;
+
+export const listHealthDueQuerySchema = z.object({
+  days: z.coerce.number().int().min(0).max(365).default(30),
+  /** Data local de quem consulta (YYYY-MM-DD); padrão: data UTC do servidor. */
+  today: reportDateField.optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(50),
+});
+export type ListHealthDueQuery = z.infer<typeof listHealthDueQuerySchema>;

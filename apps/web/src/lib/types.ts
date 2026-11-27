@@ -127,9 +127,15 @@ export const saleStatusLabels: Record<SaleStatus, string> = {
   CANCELLED: "Cancelada",
 };
 
+export type SaleItemKind = "PRODUCT" | "SERVICE";
+
 export interface SaleItemDto {
   id: string;
-  productId: string;
+  kind: SaleItemKind;
+  productId: string | null;
+  serviceId: string | null;
+  appointmentId: string | null;
+  /** Nome do produto ou serviço no momento da venda. */
   productName: string;
   productSku: string | null;
   unit: ProductUnit;
@@ -297,6 +303,16 @@ export const petSexLabels: Record<PetSex, string> = {
   UNKNOWN: "Não informado",
 };
 
+export type PetSize = "MINI" | "SMALL" | "MEDIUM" | "LARGE" | "GIANT";
+
+export const petSizeLabels: Record<PetSize, string> = {
+  MINI: "Mini (até 3 kg)",
+  SMALL: "Pequeno (3 a 10 kg)",
+  MEDIUM: "Médio (10 a 25 kg)",
+  LARGE: "Grande (25 a 45 kg)",
+  GIANT: "Gigante (acima de 45 kg)",
+};
+
 export interface PetDto {
   id: string;
   clientId: string;
@@ -307,6 +323,9 @@ export interface PetDto {
   birthDate: string | null;
   weight: string | null;
   color: string | null;
+  size: PetSize | null;
+  microchip: string | null;
+  alerts: string | null;
   notes: string | null;
   status: RecordStatus;
   createdAt: string;
@@ -360,6 +379,9 @@ export interface WhatsAppConfigDto {
   updatedAt: string | null;
   reminderTemplateId: string | null;
   reminderLeadMinutes: number;
+  readyTemplateId: string | null;
+  healthReminderTemplateId: string | null;
+  healthReminderLeadDays: number;
   provider: { provider: "mock" | "meta"; credentialsConfigured: boolean };
   webhook: {
     path: string;
@@ -459,11 +481,17 @@ export const whatsappMessageStatusLabels: Record<WhatsAppMessageStatus, string> 
   CANCELLED: "Cancelada",
 };
 
-export type WhatsAppMessageOrigin = "MANUAL" | "SERVICE_REMINDER";
+export type WhatsAppMessageOrigin =
+  | "MANUAL"
+  | "SERVICE_REMINDER"
+  | "PET_READY"
+  | "HEALTH_REMINDER";
 
 export const whatsappMessageOriginLabels: Record<WhatsAppMessageOrigin, string> = {
   MANUAL: "Manual",
   SERVICE_REMINDER: "Lembrete de serviço",
+  PET_READY: "Aviso de pet pronto",
+  HEALTH_REMINDER: "Lembrete de vacina/saúde",
 };
 
 export interface WhatsAppMessageAttemptDto {
@@ -715,6 +743,9 @@ export interface WhatsAppReportDto {
 export type AppointmentStatus =
   | "SCHEDULED"
   | "CONFIRMED"
+  | "CHECKED_IN"
+  | "IN_PROGRESS"
+  | "READY"
   | "COMPLETED"
   | "CANCELLED"
   | "NO_SHOW";
@@ -722,13 +753,53 @@ export type AppointmentStatus =
 export const appointmentStatusLabels: Record<AppointmentStatus, string> = {
   SCHEDULED: "Agendado",
   CONFIRMED: "Confirmado",
+  CHECKED_IN: "Chegou",
+  IN_PROGRESS: "Em atendimento",
+  READY: "Pronto para buscar",
   COMPLETED: "Concluído",
   CANCELLED: "Cancelado",
   NO_SHOW: "Não compareceu",
 };
 
+/** Cor de cada etapa (quadro, agenda e detalhe). */
+export const appointmentStatusClasses: Record<AppointmentStatus, string> = {
+  SCHEDULED: "bg-slate-100 text-slate-700",
+  CONFIRMED: "bg-sky-100 text-sky-800",
+  CHECKED_IN: "bg-violet-100 text-violet-800",
+  IN_PROGRESS: "bg-amber-100 text-amber-800",
+  READY: "bg-emerald-100 text-emerald-800",
+  COMPLETED: "bg-teal-100 text-teal-800",
+  CANCELLED: "bg-red-100 text-red-700",
+  NO_SHOW: "bg-orange-100 text-orange-800",
+};
+
 /** Transições aceitas em PATCH /api/appointments/:id/status. */
-export type AppointmentActionStatus = "CONFIRMED" | "COMPLETED" | "NO_SHOW";
+export type AppointmentActionStatus =
+  | "CONFIRMED"
+  | "CHECKED_IN"
+  | "IN_PROGRESS"
+  | "READY"
+  | "COMPLETED"
+  | "NO_SHOW";
+
+/** Próximo passo do fluxo de banho e tosa (botão principal do quadro). */
+export const appointmentNextStep: Partial<
+  Record<AppointmentStatus, { status: AppointmentActionStatus; label: string }>
+> = {
+  SCHEDULED: { status: "CHECKED_IN", label: "Registrar chegada" },
+  CONFIRMED: { status: "CHECKED_IN", label: "Registrar chegada" },
+  CHECKED_IN: { status: "IN_PROGRESS", label: "Iniciar atendimento" },
+  IN_PROGRESS: { status: "READY", label: "Marcar como pronto" },
+  READY: { status: "COMPLETED", label: "Entregue ao tutor" },
+};
+
+export const APPOINTMENT_TERMINAL: readonly AppointmentStatus[] = [
+  "COMPLETED",
+  "CANCELLED",
+  "NO_SHOW",
+];
+
+export const APPOINTMENT_PRE_ARRIVAL: readonly AppointmentStatus[] = ["SCHEDULED", "CONFIRMED"];
 
 export interface AppointmentDto {
   id: string;
@@ -736,6 +807,7 @@ export interface AppointmentDto {
   clientId: string;
   petId: string | null;
   serviceId: string;
+  staffUserId: string | null;
   startAt: string;
   endAt: string;
   startLocal: string;
@@ -744,13 +816,76 @@ export interface AppointmentDto {
   notes: string | null;
   cancelReason: string | null;
   cancelledAt: string | null;
+  checkedInAt: string | null;
+  readyAt: string | null;
   createdAt: string;
   updatedAt: string;
   client: { id: string; name: string; phone: string | null; mobile: string | null; status: RecordStatus };
-  pet: { id: string; name: string; species: PetSpecies } | null;
+  pet: {
+    id: string;
+    name: string;
+    species: PetSpecies;
+    breed: string | null;
+    size: PetSize | null;
+    alerts: string | null;
+  } | null;
   service: { id: string; name: string; price: string; status: RecordStatus };
+  staff: { id: string; name: string } | null;
   createdBy: { id: string; name: string };
   cancelledBy: { id: string; name: string } | null;
+  /** Venda concluída que cobrou este agendamento (null = ainda não cobrado). */
+  charge: { saleId: string; receiptCode: string } | null;
+}
+
+/** Profissional que pode ser escolhido na agenda. */
+export interface StaffOptionDto {
+  id: string;
+  name: string;
+}
+
+// ---------------------------------------------------------------------------
+// Etapa 10 — carteira de saúde
+// ---------------------------------------------------------------------------
+
+export type PetHealthType =
+  | "VACCINE"
+  | "DEWORMER"
+  | "ANTIPARASITIC"
+  | "MEDICATION"
+  | "EXAM"
+  | "OTHER";
+
+export const petHealthTypeLabels: Record<PetHealthType, string> = {
+  VACCINE: "Vacina",
+  DEWORMER: "Vermífugo",
+  ANTIPARASITIC: "Antipulgas/carrapatos",
+  MEDICATION: "Medicamento",
+  EXAM: "Exame",
+  OTHER: "Outro",
+};
+
+export interface PetHealthRecordDto {
+  id: string;
+  petId: string;
+  type: PetHealthType;
+  name: string;
+  appliedOn: string;
+  nextDueOn: string | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+  createdBy: { id: string; name: string };
+}
+
+export interface HealthDueItemDto extends PetHealthRecordDto {
+  /** Dias até a próxima dose (negativo = atrasada). */
+  daysUntilDue: number;
+  pet: {
+    id: string;
+    name: string;
+    species: PetSpecies;
+    client: { id: string; name: string; phone: string | null; mobile: string | null };
+  };
 }
 
 // ---------------------------------------------------------------------------
