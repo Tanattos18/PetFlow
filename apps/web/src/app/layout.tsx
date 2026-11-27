@@ -30,7 +30,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </header>
         <main className="mx-auto max-w-5xl px-6 py-10">{children}</main>
         <footer className="border-t border-slate-200 py-6 text-center text-xs text-slate-400">
-          PetFlow © {new Date().getFullYear()} — módulos de negócio em desenvolvimento
+          PetFlow © {new Date().getFullYear()} — gestão para pet shops
         </footer>
       </body>
     </html>
