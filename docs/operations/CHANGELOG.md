@@ -6,9 +6,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
 ### Adicionado
 
-- **Pix na frente de caixa**: ao escolher Pix (F7), aparece o QR Code com
-  o valor da venda e o botão "Copiar código Pix", com nome e banco do
-  recebedor. BR Code estático do Banco Central gerado sem biblioteca
+- **Pix na frente de caixa**: o QR não aparece durante a venda; ao
+  finalizar (F2) com Pix, abre no meio da tela, grande, com o valor, nome
+  e banco do recebedor e "Copiar código Pix". A atendente confirma "Pix
+  recebido" (Enter), troca para "pagou na maquininha" (F6, grava como
+  Cartão) ou volta (Esc). BR Code estático gerado sem biblioteca
   (`packages/shared/src/pix.ts`, CRC16 conferido com o exemplo do manual).
 - `GET /api/sales/pix` (sessão): recebedor configurado no `.env`
   (`PIX_KEY`, `PIX_NAME`, `PIX_CITY`, `PIX_BANK`); sem chave o QR não aparece.

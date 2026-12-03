@@ -83,6 +83,7 @@ export default function FrenteDeCaixaPage() {
   const [paymentNote, setPaymentNote] = useState("");
   const [clientId, setClientId] = useState("");
   const [finishing, setFinishing] = useState(false);
+  const [pixOpen, setPixOpen] = useState(false);
   const [done, setDone] = useState<{ sale: SaleDto; change: number } | null>(null);
 
   // --- sessão, caixa e clientes -------------------------------------------
@@ -226,24 +227,33 @@ export default function FrenteDeCaixaPage() {
   }, [focusScan, setLines]);
 
   // --- finalizar --------------------------------------------------------------
-  const finish = useCallback(async () => {
+  // Pix: ao finalizar, o QR abre no meio da tela para o cliente; a venda só
+  // é gravada quando a atendente confirma (ou troca para a maquininha).
+  const finish = useCallback(async (options?: { method?: PaymentMethod; pixConfirmed?: boolean }) => {
+    const method = options?.method ?? payment;
     if (finishing || !lines.length) return;
     if (!Number.isFinite(discountValue) || discountValue < 0 || discountValue > subtotal) {
       beep("error");
       setMessage({ kind: "error", text: "Desconto inválido ou maior que o subtotal." });
       return;
     }
-    if (payment === "CASH" && received.trim() && receivedValue < total) {
+    if (method === "CASH" && received.trim() && receivedValue < total) {
       beep("error");
       setMessage({ kind: "error", text: "Valor recebido menor que o total." });
       return;
     }
-    if (payment === "OTHER" && paymentNote.trim().length < 2) {
+    if (method === "OTHER" && paymentNote.trim().length < 2) {
       beep("error");
       setMessage({ kind: "error", text: "Descreva a forma de pagamento em \"Outro\"." });
       return;
     }
 
+    if (method === "PIX" && pixConfig && !options?.pixConfirmed) {
+      setPixOpen(true);
+      return;
+    }
+
+    const saleChange = method === "CASH" ? Math.max(0, change) : 0;
     setFinishing(true);
     try {
       const sale = await api<SaleDto>("/api/sales", {
@@ -251,19 +261,20 @@ export default function FrenteDeCaixaPage() {
         body: JSON.stringify({
           items: lines.map((line) => ({ productId: line.productId, quantity: String(line.quantity) })),
           discount: discountValue > 0 ? discountValue.toFixed(2) : "0",
-          paymentMethod: payment,
+          paymentMethod: method,
           paymentNote:
-            payment === "OTHER"
+            method === "OTHER"
               ? paymentNote.trim()
-              : payment === "CASH" && receivedValue > 0
-                ? `Recebido ${brl(receivedValue)} · troco ${brl(Math.max(0, change))}`
+              : method === "CASH" && receivedValue > 0
+                ? `Recebido ${brl(receivedValue)} · troco ${brl(saleChange)}`
                 : null,
           clientId: clientId || null,
           clientRequestId: requestId.current,
         }),
       });
       beep("ok");
-      setDone({ sale, change: Math.max(0, change) });
+      setPixOpen(false);
+      setDone({ sale, change: saleChange });
       setLines([]);
       setLastId(null);
       requestId.current = newRequestId();
@@ -274,7 +285,7 @@ export default function FrenteDeCaixaPage() {
     } finally {
       setFinishing(false);
     }
-  }, [finishing, lines, discountValue, subtotal, payment, received, receivedValue, total, paymentNote, clientId, change, setLines]);
+  }, [finishing, lines, discountValue, subtotal, payment, received, receivedValue, total, paymentNote, clientId, change, setLines, pixConfig]);
 
   function startNewSale() {
     setDone(null);
@@ -287,6 +298,20 @@ export default function FrenteDeCaixaPage() {
       if (unknownCode) {
         if (event.key === "Escape") {
           setUnknownCode(null);
+          focusScan();
+        }
+        return;
+      }
+      if (pixOpen) {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          void finish({ method: "PIX", pixConfirmed: true });
+        } else if (event.key === "F6") {
+          event.preventDefault();
+          setPayment("CARD");
+          void finish({ method: "CARD" });
+        } else if (event.key === "Escape") {
+          setPixOpen(false);
           focusScan();
         }
         return;
@@ -572,7 +597,6 @@ export default function FrenteDeCaixaPage() {
                 </div>
               </div>
             )}
-            {payment === "PIX" && pixConfig && <PixQr config={pixConfig} amount={total} />}
             {payment === "OTHER" && (
               <input
                 value={paymentNote}
@@ -653,6 +677,47 @@ export default function FrenteDeCaixaPage() {
             focusScan();
           }}
         />
+      )}
+
+      {pixOpen && pixConfig && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/70 p-4" role="dialog" aria-modal="true" aria-label="Pagamento com Pix">
+          <div className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 text-center shadow-2xl">
+            <p className="text-sm font-semibold uppercase tracking-wide text-teal-700">Pague com Pix</p>
+            <PixQr config={pixConfig} amount={total} />
+            <div className="grid gap-2">
+              <button
+                type="button"
+                autoFocus
+                disabled={finishing}
+                onClick={() => void finish({ method: "PIX", pixConfirmed: true })}
+                className="rounded-lg bg-emerald-600 px-4 py-3 text-base font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+              >
+                {finishing ? "Finalizando..." : "Pix recebido — finalizar (Enter)"}
+              </button>
+              <button
+                type="button"
+                disabled={finishing}
+                onClick={() => {
+                  setPayment("CARD");
+                  void finish({ method: "CARD" });
+                }}
+                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                Cliente pagou na maquininha (cartão) — F6
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPixOpen(false);
+                  focusScan();
+                }}
+                className="text-sm text-slate-500 hover:underline"
+              >
+                Voltar para a venda (Esc)
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {done && (
