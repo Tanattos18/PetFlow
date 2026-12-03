@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { INestApplication } from "@nestjs/common";
 import request from "supertest";
 import bcrypt from "bcryptjs";
+import { addDays, zonedDay } from "@petflow/shared";
 import { createTestApp, resetDatabase, sessionCookieFrom } from "./helpers/app";
 import type { PrismaService } from "../apps/api/src/prisma/prisma.module";
 
@@ -561,8 +562,8 @@ describe("Histórico, snapshots e filtros", () => {
   });
 
   it("filtro de período funciona", async () => {
-    const ontem = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
-    const hoje = new Date().toISOString().slice(0, 10);
+    const hoje = zonedDay();
+    const ontem = addDays(hoje, -1);
 
     const passado = await request(app.getHttpServer())
       .get("/api/sales")

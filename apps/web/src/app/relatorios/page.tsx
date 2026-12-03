@@ -159,7 +159,7 @@ function VendasTab({ from, to, reloadKey }: PeriodProps) {
     }
   }
 
-  const periodLabel = data ? `${data.period.from} a ${data.period.to} (UTC)` : "—";
+  const periodLabel = data ? `${data.period.from} a ${data.period.to} (horário de Brasília)` : "—";
 
   return (
     <div className="space-y-4">
@@ -271,7 +271,7 @@ function VendasTab({ from, to, reloadKey }: PeriodProps) {
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
-              <th className="px-4 py-3">Data (UTC)</th>
+              <th className="px-4 py-3">Data</th>
               <th className="px-4 py-3">Código</th>
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3">Pagamento</th>
@@ -459,7 +459,7 @@ function EstoqueTab({ from, to, reloadKey }: PeriodProps) {
           {alerts && view === "alertas"
             ? `Gerado em ${formatDateTime(alerts.generatedAt)}`
             : movements && view === "movimentos"
-              ? `Período ${movements.period.from} a ${movements.period.to} (UTC) · gerado em ${formatDateTime(movements.generatedAt)}`
+              ? `Período ${movements.period.from} a ${movements.period.to} (horário de Brasília) · gerado em ${formatDateTime(movements.generatedAt)}`
               : ""}
         </span>
       </div>
@@ -549,7 +549,7 @@ function EstoqueTab({ from, to, reloadKey }: PeriodProps) {
             <>
               <thead>
                 <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
-                  <th className="px-4 py-3">Data (UTC)</th>
+                  <th className="px-4 py-3">Data</th>
                   <th className="px-4 py-3">Produto</th>
                   <th className="px-4 py-3">Tipo</th>
                   <th className="px-4 py-3">Quantidade</th>
@@ -641,7 +641,7 @@ function CaixaTab({ from, to, reloadKey }: PeriodProps) {
     void load();
   }, [load]);
 
-  const periodLabel = data ? `${data.period.from} a ${data.period.to} (UTC)` : "—";
+  const periodLabel = data ? `${data.period.from} a ${data.period.to} (horário de Brasília)` : "—";
 
   return (
     <div className="space-y-4">
@@ -735,8 +735,8 @@ function CaixaTab({ from, to, reloadKey }: PeriodProps) {
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
-                <th className="px-4 py-3">Abertura (UTC)</th>
-                <th className="px-4 py-3">Fechamento (UTC)</th>
+                <th className="px-4 py-3">Abertura</th>
+                <th className="px-4 py-3">Fechamento</th>
                 <th className="px-4 py-3">Esperado</th>
                 <th className="px-4 py-3">Contado</th>
                 <th className="px-4 py-3">Diferença</th>
@@ -779,7 +779,7 @@ function CaixaTab({ from, to, reloadKey }: PeriodProps) {
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
-              <th className="px-4 py-3">Data (UTC)</th>
+              <th className="px-4 py-3">Data</th>
               <th className="px-4 py-3">Tipo</th>
               <th className="px-4 py-3">Origem</th>
               <th className="px-4 py-3">Descrição</th>
@@ -848,7 +848,7 @@ function ClientesTab({ from, to, reloadKey }: PeriodProps) {
     void load();
   }, [load]);
 
-  const periodLabel = data ? `${data.period.from} a ${data.period.to} (UTC)` : "—";
+  const periodLabel = data ? `${data.period.from} a ${data.period.to} (horário de Brasília)` : "—";
 
   return (
     <div className="space-y-4">
@@ -863,7 +863,7 @@ function ClientesTab({ from, to, reloadKey }: PeriodProps) {
           <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
             <p className="text-xs uppercase text-slate-400">Novos clientes</p>
             <p className="text-2xl font-semibold text-slate-900">{data.newClients}</p>
-            <p className="text-sm text-slate-600">pela data de cadastro (UTC)</p>
+            <p className="text-sm text-slate-600">pela data de cadastro</p>
           </div>
         </div>
       )}
@@ -919,7 +919,7 @@ export default function RelatoriosPage() {
         <div>
           <h2 className="text-xl font-semibold text-slate-900">Relatórios</h2>
           <p className="text-sm text-slate-500">
-            Consultas por período com agregação no servidor (fuso UTC, datas
+            Consultas por período com agregação no servidor (horário de Brasília, datas
             inclusivas).
           </p>
         </div>

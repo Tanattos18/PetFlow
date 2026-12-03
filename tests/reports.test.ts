@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { INestApplication } from "@nestjs/common";
 import request from "supertest";
 import bcrypt from "bcryptjs";
+import { addDays, zonedDay } from "@petflow/shared";
 import { createTestApp, resetDatabase, sessionCookieFrom } from "./helpers/app";
 import type { PrismaService } from "../apps/api/src/prisma/prisma.module";
 
@@ -17,12 +18,12 @@ let adminBCookie: string;
 let adminAId: string;
 let openSessionAId: string;
 
-const now = new Date();
-const today = now.toISOString().slice(0, 10);
-const yesterday = new Date(now.getTime() - 86_400_000).toISOString().slice(0, 10);
+// Dias e horários no fuso da loja (Brasil sem horário de verão desde 2019: -03:00).
+const today = zonedDay();
+const yesterday = addDays(today, -1);
 
 function at(day: string, time: string): Date {
-  return new Date(`${day}T${time}Z`);
+  return new Date(`${day}T${time}-03:00`);
 }
 
 async function createCompany(slug: string) {
@@ -507,6 +508,52 @@ describe("GET /api/reports/sales", () => {
       "/api/reports/sales?format=csv",
     );
     expect(response.status).toBe(401);
+  });
+});
+
+describe("Dia no horário da loja", () => {
+  // 23h30 em Brasília já é o dia seguinte em UTC (02h30).
+  const day = addDays(today, -10);
+  const nextDay = addDays(day, 1);
+
+  beforeAll(async () => {
+    const company = await prisma.company.findFirstOrThrow({ where: { slug: "relatorios-a" } });
+    await prisma.sale.create({
+      data: {
+        companyId: company.id,
+        receiptCode: "PF-REPA2330",
+        status: "COMPLETED",
+        subtotal: "12.00",
+        discount: "0.00",
+        total: "12.00",
+        paymentMethod: "CASH",
+        createdByUserId: adminAId,
+        createdAt: at(day, "23:30:00.000"),
+      },
+    });
+  });
+
+  const codes = (body: { items: Array<{ receiptCode: string }> }) =>
+    body.items.map((item) => item.receiptCode);
+
+  it("/api/reports/sales conta a venda das 23h30 no próprio dia", async () => {
+    const sameDay = await get(`/api/reports/sales?from=${day}&to=${day}`, adminACookie);
+    expect(sameDay.status).toBe(200);
+    expect(sameDay.body.period.timezone).toBe("America/Sao_Paulo");
+    expect(codes(sameDay.body)).toEqual(["PF-REPA2330"]);
+    expect(sameDay.body.totals.completed.net).toBe("12.00");
+
+    const following = await get(`/api/reports/sales?from=${nextDay}&to=${nextDay}`, adminACookie);
+    expect(codes(following.body)).toEqual([]);
+  });
+
+  it("/api/sales?from=&to= filtra pelo dia de Brasília", async () => {
+    const sameDay = await get(`/api/sales?from=${day}&to=${day}`, adminACookie);
+    expect(sameDay.status).toBe(200);
+    expect(codes(sameDay.body)).toEqual(["PF-REPA2330"]);
+
+    const following = await get(`/api/sales?from=${nextDay}&to=${nextDay}`, adminACookie);
+    expect(codes(following.body)).toEqual([]);
   });
 });
 

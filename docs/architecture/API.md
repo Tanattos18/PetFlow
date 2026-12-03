@@ -100,7 +100,7 @@ servidor, dentro da transação com lock.
 | Método | Rota | Acesso | Descrição |
 |---|---|---|---|
 | POST | `/api/sales` | sessão | Cria venda; recalcula tudo no servidor |
-| GET | `/api/sales` | sessão | Histórico paginado; filtros `status`, `search` (código), `from`/`to` (`YYYY-MM-DD`, UTC) |
+| GET | `/api/sales` | sessão | Histórico paginado; filtros `status`, `search` (código), `from`/`to` (`YYYY-MM-DD`, dias no horário de Brasília) |
 | GET | `/api/sales/:id` | sessão | Detalhe com itens (snapshots) |
 | POST | `/api/sales/:id/cancel` | ADMIN | Cancela com `reason`; devolve estoque |
 
@@ -287,8 +287,10 @@ contexto autenticado e aceitam `from`/`to` em `YYYY-MM-DD`.
 
 Comportamentos importantes:
 
-- **Período em UTC**: janela inclusiva `from T00:00:00.000Z`–
-  `to T23:59:59.999Z`; padrão dos últimos `30` dias ancorado no
+- **Período no horário da loja** (`REPORT_TIMEZONE` =
+  `America/Sao_Paulo`): janela inclusiva do início de `from` ao fim de
+  `to` em Brasília (ex.: venda às 23h30 de segunda conta na segunda);
+  `to` padrão = hoje em Brasília; padrão dos últimos `30` dias ancorado no
   `to`; intervalo máximo de `366` dias; `from > to`, formato ou
   data de calendário inválidos → **400** com `issues`.
 - **Totais × lista (vendas)**: os totais separados concluídas ×

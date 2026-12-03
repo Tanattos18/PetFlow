@@ -7,13 +7,15 @@ import {
 } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.module";
-import type {
-  CashSummaryQuery,
-  CloseCashSessionInput,
-  CreateCashMovementInput,
-  ListCashMovementsQuery,
-  OpenCashSessionInput,
-  ReversalCashMovementInput,
+import {
+  addDays,
+  zonedDayStart,
+  type CashSummaryQuery,
+  type CloseCashSessionInput,
+  type CreateCashMovementInput,
+  type ListCashMovementsQuery,
+  type OpenCashSessionInput,
+  type ReversalCashMovementInput,
 } from "@petflow/shared";
 import type { AuthContext } from "../common/decorators/auth.decorator";
 import { lockOpenCashSession } from "./cash-session.helpers";
@@ -82,8 +84,8 @@ function dateRange(query: { from?: string; to?: string }) {
     ...(query.from || query.to
       ? {
           createdAt: {
-            ...(query.from ? { gte: new Date(`${query.from}T00:00:00.000Z`) } : {}),
-            ...(query.to ? { lte: new Date(`${query.to}T23:59:59.999Z`) } : {}),
+            ...(query.from ? { gte: zonedDayStart(query.from) } : {}),
+            ...(query.to ? { lt: zonedDayStart(addDays(query.to, 1)) } : {}),
           },
         }
       : {}),

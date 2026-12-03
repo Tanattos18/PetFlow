@@ -4,6 +4,7 @@ import {
   OVERVIEW_TIMEZONE,
   REPORT_DEFAULT_RANGE_DAYS,
   REPORT_TIMEZONE,
+  addDays,
   cashMovementOriginLabels,
   cashMovementTypeLabels,
   paymentMethodLabels,
@@ -16,6 +17,8 @@ import {
   type SalesReportQuery,
   type StockAlertsReportQuery,
   type StockMovementsReportQuery,
+  zonedDay,
+  zonedDayStart,
 } from "@petflow/shared";
 import { PrismaService } from "../prisma/prisma.module";
 import type { AuthContext } from "../common/decorators/auth.decorator";
@@ -33,20 +36,15 @@ interface ResolvedPeriod {
   end: Date;
 }
 
+/** Período inclusivo em dias do horário da loja (REPORT_TIMEZONE). */
 function resolvePeriod(query: { from?: string; to?: string }): ResolvedPeriod {
-  const today = new Date().toISOString().slice(0, 10);
-  const to = query.to ?? today;
-  const toMs = Date.parse(`${to}T00:00:00.000Z`);
-  const from =
-    query.from ??
-    new Date(toMs - (REPORT_DEFAULT_RANGE_DAYS - 1) * 86_400_000)
-      .toISOString()
-      .slice(0, 10);
+  const to = query.to ?? zonedDay();
+  const from = query.from ?? addDays(to, -(REPORT_DEFAULT_RANGE_DAYS - 1));
   return {
     from,
     to,
-    start: new Date(`${from}T00:00:00.000Z`),
-    end: new Date(`${to}T23:59:59.999Z`),
+    start: zonedDayStart(from),
+    end: new Date(zonedDayStart(addDays(to, 1)).getTime() - 1),
   };
 }
 
@@ -100,7 +98,7 @@ export class ReportsService {
   /**
    * Painel da dona: caixa agora, vendas de hoje, vendas por dia (com dias
    * zerados), por vendedor e últimas vendas. Dias no horário da loja
-   * (OVERVIEW_TIMEZONE), não em UTC como os demais relatórios.
+   * (OVERVIEW_TIMEZONE), como os demais relatórios.
    */
   async overview(auth: AuthContext, query: OverviewQuery) {
     const companyId = auth.companyId;
@@ -394,7 +392,7 @@ export class ReportsService {
           item.alert === "OUT_OF_STOCK" ? "Sem estoque" : "Estoque baixo",
         ]),
       ),
-      filename: `petflow_estoque_alertas_${new Date().toISOString().slice(0, 10)}.csv`,
+      filename: `petflow_estoque_alertas_${zonedDay()}.csv`,
     };
   }
 

@@ -2,6 +2,26 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [Correção] - 2026-12-03 - Dias no horário de Brasília
+
+### Corrigido
+
+- Relatórios (vendas, movimentações de estoque, caixa, clientes), filtro
+  `from`/`to` de `GET /api/sales` e `GET /api/cash/summary` contavam o dia
+  em UTC: uma venda às 21h30 de segunda aparecia na terça. Agora o dia é o
+  da loja (`REPORT_TIMEZONE` = `America/Sao_Paulo`, o mesmo do painel), e o
+  `to` padrão é "hoje" em Brasília.
+- Tela de Relatórios: textos "(UTC)" trocados por "horário de Brasília".
+
+### Adicionado
+
+- `@petflow/shared`: `zonedDay`, `zonedDayStart` e `addDays` (sem
+  dependência nova, usa `Intl`). Removidos `todayUtc`/`daysAgoUtc` do web,
+  que não eram usados.
+- Teste: venda às 23h30 de Brasília contada no dia certo em
+  `/api/reports/sales` e `/api/sales`; testes de relatórios, vendas e caixa
+  passam a usar dias de Brasília.
+
 ## [Separação] - 2026-12-03 - PetFlow Loja e PetFlow Banho e Tosa
 
 O PetFlow passa a ser 2 sistemas (ver `docs/architecture/SISTEMAS.md`).

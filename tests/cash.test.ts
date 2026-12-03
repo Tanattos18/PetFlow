@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { INestApplication } from "@nestjs/common";
 import request from "supertest";
 import bcrypt from "bcryptjs";
+import { zonedDay } from "@petflow/shared";
 import { createTestApp, resetDatabase, sessionCookieFrom } from "./helpers/app";
 import type { PrismaService } from "../apps/api/src/prisma/prisma.module";
 
@@ -371,7 +372,7 @@ describe("Estorno auditável", () => {
 
 describe("Resumo financeiro", () => {
   it("calcula totais por período no servidor", async () => {
-    const hoje = new Date().toISOString().slice(0, 10);
+    const hoje = zonedDay();
     const response = await request(app.getHttpServer())
       .get("/api/cash/summary")
       .query({ from: hoje, to: hoje })

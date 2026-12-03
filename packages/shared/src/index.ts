@@ -596,12 +596,48 @@ export type ListServicesQuery = z.infer<typeof listServicesQuerySchema>;
 // Etapa 7 — dashboard e relatórios
 // ---------------------------------------------------------------------------
 
-export const REPORT_TIMEZONE = "UTC" as const;
+/** Fuso da loja: relatórios, filtros de data e painel contam o dia nele. */
+export const REPORT_TIMEZONE = "America/Sao_Paulo" as const;
 export const REPORT_MAX_RANGE_DAYS = 366;
 export const REPORT_DEFAULT_RANGE_DAYS = 30;
 
 /** Painel da dona (GET /api/reports/overview): dias contados no horário da loja. */
-export const OVERVIEW_TIMEZONE = "America/Sao_Paulo" as const;
+export const OVERVIEW_TIMEZONE = REPORT_TIMEZONE;
+
+/** Dia (YYYY-MM-DD) do instante `now` no fuso informado. */
+export function zonedDay(now: Date = new Date(), timeZone: string = REPORT_TIMEZONE): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now);
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+/** Soma dias a uma chave YYYY-MM-DD (aritmética de calendário, sem fuso). */
+export function addDays(day: string, days: number): string {
+  return new Date(Date.parse(`${day}T00:00:00.000Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+function zoneOffsetMs(instant: number, timeZone: string): number {
+  const name =
+    new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longOffset" })
+      .formatToParts(new Date(instant))
+      .find((p) => p.type === "timeZoneName")?.value ?? "GMT";
+  const match = /GMT([+-])(\d{2}):(\d{2})/.exec(name);
+  if (!match) return 0;
+  return (match[1] === "-" ? -1 : 1) * (Number(match[2]) * 60 + Number(match[3])) * 60_000;
+}
+
+/** Instante (UTC) em que o dia YYYY-MM-DD começa no fuso informado. */
+export function zonedDayStart(day: string, timeZone: string = REPORT_TIMEZONE): Date {
+  const utcMidnight = Date.parse(`${day}T00:00:00.000Z`);
+  // Segunda passada corrige o caso de o fuso mudar de deslocamento perto da meia-noite.
+  const guess = utcMidnight - zoneOffsetMs(utcMidnight, timeZone);
+  return new Date(utcMidnight - zoneOffsetMs(guess, timeZone));
+}
 export const overviewQuerySchema = z.object({
   days: z.coerce.number().int().min(1).max(90).default(30),
 });

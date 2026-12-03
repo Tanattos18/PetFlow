@@ -8,10 +8,12 @@ import {
 import { Prisma, ProductUnit } from "@prisma/client";
 import { randomInt } from "node:crypto";
 import { PrismaService } from "../prisma/prisma.module";
-import type {
-  CancelSaleInput,
-  CreateSaleInput,
-  ListSalesQuery,
+import {
+  addDays,
+  zonedDayStart,
+  type CancelSaleInput,
+  type CreateSaleInput,
+  type ListSalesQuery,
 } from "@petflow/shared";
 import type { AuthContext } from "../common/decorators/auth.decorator";
 import { lockOpenCashSession } from "../cash/cash-session.helpers";
@@ -338,10 +340,10 @@ export class SalesService {
         ? {
             createdAt: {
               ...(query.from
-                ? { gte: new Date(`${query.from}T00:00:00.000Z`) }
+                ? { gte: zonedDayStart(query.from) }
                 : {}),
               ...(query.to
-                ? { lte: new Date(`${query.to}T23:59:59.999Z`) }
+                ? { lt: zonedDayStart(addDays(query.to, 1)) }
                 : {}),
             },
           }
