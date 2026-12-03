@@ -1,6 +1,30 @@
-# Status do projeto — PetFlow
+# Status do projeto — PetFlow Loja
 
 ## Etapa atual
+
+**Separação em 2 sistemas** — CONCLUÍDA (2026-12-03).
+
+Este repositório é o **PetFlow Loja** (aplicativo do notebook da loja).
+Agenda, pets, saúde e WhatsApp foram para o futuro **PetFlow Banho e
+Tosa** (celular); preços e cobranças ficam aqui. Fronteira e código
+removido: `docs/architecture/SISTEMAS.md` e tag
+`v1-completo-antes-da-separacao`.
+
+Entregas de 03/12/2026: painel da dona na página inicial, venda pelo nome
+do produto, Pix com QR ao finalizar, serviços cobrados na Frente de caixa,
+módulos só para a administradora, acesso só pelo próprio notebook,
+correções da auditoria (reenvio de venda, arredondamento a granel,
+dependências).
+
+Verificação: `npm run lint`, `npm run typecheck`, `npm run build` e
+`npm test` (262/262, 20 arquivos) OK.
+
+Pendências da auditoria: relatórios e filtro de Vendas ainda contam o dia
+em UTC (painel da página inicial já usa o horário de Brasília); senha e
+login voltam após a aprovação da cliente (hoje: entrada automática da
+demonstração, redefinição de senha sem token e cadastro aberto ligados).
+
+## Etapa anterior
 
 **Etapa 10 — Atendimento e saúde do pet** — CONCLUÍDA (2026-11-27).
 

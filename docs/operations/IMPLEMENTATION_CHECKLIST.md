@@ -473,6 +473,19 @@ caixa/venda existente").
 - [x] Banco de teste passa a ser `<banco do .env>_test` (antes fixo em
       `petflow_test`, que nesta máquina pertence a outro sistema)
 
+## Separação em 2 sistemas — PetFlow Loja (2026-12-03)
+
+- [x] Tag `v1-completo-antes-da-separacao` com o código completo
+- [x] Remover agenda, pets, saúde e WhatsApp (API, worker, pacote, telas, testes)
+- [x] Migration `20261203150000_separacao_banho_tosa_whatsapp` + `db:validate`
+- [x] Serviços cobrados na Frente de caixa; PDV e dashboard antigos removidos
+- [x] Módulos só para a administradora, agrupados por área
+- [x] App só no notebook (`127.0.0.1`); correções da auditoria
+- [x] `docs/architecture/SISTEMAS.md`
+- [x] `npm run lint`, `npm run typecheck`, `npm run build`, `npm test` 262/262
+- [ ] Relatórios e filtro de Vendas no horário de Brasília (hoje em UTC)
+- [ ] Senha e login após aprovação da cliente
+
 ## Etapas futuras — módulos de negócio
 
 - [x] Cadastro de clientes e animais (Etapa 5)

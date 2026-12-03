@@ -15,12 +15,15 @@ import {
   type PaymentMethod,
   type ProductDto,
   type SaleDto,
+  type ServiceDto,
 } from "../../lib/types";
 import { beep, lookupProduct, parseScan, QuickProductModal, ScanInput } from "../../components/scanner";
 import { PixQr, usePixConfig } from "../../components/PixQr";
 
 interface Line {
-  productId: string;
+  kind: "PRODUCT" | "SERVICE";
+  /** Id do produto ou do serviço. */
+  id: string;
   code: string;
   name: string;
   unit: ProductDto["unit"];
@@ -29,7 +32,10 @@ interface Line {
   quantity: number;
 }
 
-const STORAGE_KEY = "petflow.frente-de-caixa.carrinho";
+// v2: linhas com produto ou serviço (carrinho salvo no formato antigo é ignorado).
+const STORAGE_KEY = "petflow.frente-de-caixa.carrinho.v2";
+// Serviço não tem estoque: limite só para a quantidade digitada.
+const SERVICE_MAX_QUANTITY = 99;
 
 const paymentKeys: Array<{ method: PaymentMethod; key: string }> = [
   { method: "CASH", key: "F5" },
@@ -62,6 +68,7 @@ export default function FrenteDeCaixaPage() {
   const [session, setSession] = useState<Session | null>(null);
   const [cashOpen, setCashOpen] = useState<boolean | null>(null);
   const [clients, setClients] = useState<ClientDto[]>([]);
+  const [services, setServices] = useState<ServiceDto[]>([]);
   const pixConfig = usePixConfig();
 
   const [lines, setLinesState] = useState<Line[]>([]);
@@ -102,6 +109,9 @@ export default function FrenteDeCaixaPage() {
     api<CashSessionDto>("/api/cash/sessions/current", { redirectOnUnauthorized: false })
       .then(() => setCashOpen(true))
       .catch((err) => setCashOpen(err instanceof ApiError && err.status === 404 ? false : true));
+    api<Paginated<ServiceDto>>("/api/services?status=ACTIVE&pageSize=50", { redirectOnUnauthorized: false })
+      .then((data) => setServices(data.items))
+      .catch(() => setServices([]));
     api<Paginated<ClientDto>>("/api/clients?status=ACTIVE&pageSize=100", { redirectOnUnauthorized: false })
       .then((data) => setClients(data.items))
       .catch(() => setClients([]));
@@ -136,7 +146,7 @@ export default function FrenteDeCaixaPage() {
   const receivedValue = parseMoney(received);
   const change = payment === "CASH" && receivedValue > 0 ? receivedValue - total : 0;
   const itemsCount = lines.reduce((sum, line) => sum + line.quantity, 0);
-  const lastLine = lines.find((line) => line.productId === lastId) ?? null;
+  const lastLine = lines.find((line) => line.id === lastId) ?? null;
 
   // --- itens ----------------------------------------------------------------
   const addProduct = useCallback((product: ProductDto, quantity: number, code: string) => {
@@ -147,7 +157,7 @@ export default function FrenteDeCaixaPage() {
     }
     const stock = Number(product.stockQuantity);
     const current = linesRef.current;
-    const existing = current.find((line) => line.productId === product.id);
+    const existing = current.find((line) => line.kind === "PRODUCT" && line.id === product.id);
     const nextQuantity = (existing?.quantity ?? 0) + quantity;
     if (nextQuantity > stock) {
       beep("error");
@@ -158,7 +168,8 @@ export default function FrenteDeCaixaPage() {
       return;
     }
     const line: Line = {
-      productId: product.id,
+      kind: "PRODUCT",
+      id: product.id,
       code: product.barcode ?? product.sku ?? code,
       name: product.name,
       unit: product.unit,
@@ -167,10 +178,29 @@ export default function FrenteDeCaixaPage() {
       quantity: nextQuantity,
     };
     // Item lido de novo sobe para o topo da lista com a quantidade somada.
-    setLines([line, ...current.filter((item) => item.productId !== product.id)]);
+    setLines([line, ...current.filter((item) => item.id !== product.id)]);
     beep("ok");
     setLastId(product.id);
     setMessage({ kind: "ok", text: `${quantity} × ${product.name}` });
+  }, [setLines]);
+
+  const addService = useCallback((service: ServiceDto) => {
+    const current = linesRef.current;
+    const existing = current.find((line) => line.kind === "SERVICE" && line.id === service.id);
+    const line: Line = {
+      kind: "SERVICE",
+      id: service.id,
+      code: "serviço",
+      name: service.name,
+      unit: "UNIDADE",
+      unitPrice: Number(service.price),
+      stock: SERVICE_MAX_QUANTITY,
+      quantity: Math.min((existing?.quantity ?? 0) + 1, SERVICE_MAX_QUANTITY),
+    };
+    setLines([line, ...current.filter((item) => item.id !== service.id)]);
+    beep("ok");
+    setLastId(service.id);
+    setMessage({ kind: "ok", text: `1 × ${service.name}` });
   }, [setLines]);
 
   const handleScan = useCallback(
@@ -198,18 +228,18 @@ export default function FrenteDeCaixaPage() {
     [addProduct, focusScan],
   );
 
-  function changeQuantity(productId: string, quantity: number) {
+  function changeQuantity(id: string, quantity: number) {
     setLines((current) =>
       current.map((line) => {
-        if (line.productId !== productId) return line;
+        if (line.id !== id) return line;
         const next = Math.min(Math.max(1, Math.floor(quantity) || 1), Math.max(1, line.stock));
         return { ...line, quantity: next };
       }),
     );
   }
 
-  function removeLine(productId: string) {
-    setLines((current) => current.filter((line) => line.productId !== productId));
+  function removeLine(id: string) {
+    setLines((current) => current.filter((line) => line.id !== id));
     focusScan();
   }
 
@@ -259,7 +289,11 @@ export default function FrenteDeCaixaPage() {
       const sale = await api<SaleDto>("/api/sales", {
         method: "POST",
         body: JSON.stringify({
-          items: lines.map((line) => ({ productId: line.productId, quantity: String(line.quantity) })),
+          items: lines.map((line) =>
+            line.kind === "SERVICE"
+              ? { kind: "SERVICE", serviceId: line.id, quantity: String(line.quantity) }
+              : { kind: "PRODUCT", productId: line.id, quantity: String(line.quantity) },
+          ),
           discount: discountValue > 0 ? discountValue.toFixed(2) : "0",
           paymentMethod: method,
           paymentNote:
@@ -391,9 +425,6 @@ export default function FrenteDeCaixaPage() {
           <Link href="/etiquetas" className="rounded-md border border-teal-500 px-3 py-1.5 hover:bg-teal-700">
             Etiquetas
           </Link>
-          <Link href="/pdv" className="rounded-md border border-teal-500 px-3 py-1.5 hover:bg-teal-700">
-            PDV com serviços
-          </Link>
           <Link href="/vendas" className="rounded-md border border-teal-500 px-3 py-1.5 hover:bg-teal-700">
             Vendas
           </Link>
@@ -426,6 +457,26 @@ export default function FrenteDeCaixaPage() {
             }}
             disabled={busy || finishing}
           />
+
+          {services.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2" aria-label="Cobrar serviço">
+              <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Serviços</span>
+              {services.map((service) => (
+                <button
+                  key={service.id}
+                  type="button"
+                  onClick={() => {
+                    addService(service);
+                    focusScan();
+                  }}
+                  disabled={finishing}
+                  className="rounded-lg border border-teal-300 bg-white px-3 py-1.5 text-sm font-medium text-teal-800 hover:bg-teal-50 disabled:opacity-50"
+                >
+                  {service.name} · {brl(Number(service.price))}
+                </button>
+              ))}
+            </div>
+          )}
 
           <div
             aria-live="polite"
@@ -470,8 +521,8 @@ export default function FrenteDeCaixaPage() {
               <tbody>
                 {lines.map((line, index) => (
                   <tr
-                    key={line.productId}
-                    className={`border-t border-slate-100 ${line.productId === lastId ? "bg-teal-50" : ""}`}
+                    key={line.id}
+                    className={`border-t border-slate-100 ${line.id === lastId ? "bg-teal-50" : ""}`}
                   >
                     <td className="px-3 py-2 text-slate-400">{lines.length - index}</td>
                     <td className="px-3 py-2 font-mono text-xs text-slate-500">{line.code}</td>
@@ -483,7 +534,7 @@ export default function FrenteDeCaixaPage() {
                       <div className="flex items-center justify-center gap-1">
                         <button
                           type="button"
-                          onClick={() => changeQuantity(line.productId, line.quantity - 1)}
+                          onClick={() => changeQuantity(line.id, line.quantity - 1)}
                           aria-label={`Diminuir ${line.name}`}
                           className="h-7 w-7 rounded border border-slate-300 text-slate-700 hover:bg-slate-100"
                         >
@@ -491,7 +542,7 @@ export default function FrenteDeCaixaPage() {
                         </button>
                         <input
                           value={line.quantity}
-                          onChange={(event) => changeQuantity(line.productId, Number(event.target.value))}
+                          onChange={(event) => changeQuantity(line.id, Number(event.target.value))}
                           onKeyDown={(event) => event.key === "Enter" && focusScan()}
                           aria-label={`Quantidade de ${line.name}`}
                           inputMode="numeric"
@@ -499,7 +550,7 @@ export default function FrenteDeCaixaPage() {
                         />
                         <button
                           type="button"
-                          onClick={() => changeQuantity(line.productId, line.quantity + 1)}
+                          onClick={() => changeQuantity(line.id, line.quantity + 1)}
                           aria-label={`Aumentar ${line.name}`}
                           className="h-7 w-7 rounded border border-slate-300 text-slate-700 hover:bg-slate-100"
                         >
@@ -512,7 +563,7 @@ export default function FrenteDeCaixaPage() {
                     <td className="px-3 py-2 text-right">
                       <button
                         type="button"
-                        onClick={() => removeLine(line.productId)}
+                        onClick={() => removeLine(line.id)}
                         className="text-xs font-medium text-red-600 hover:underline"
                       >
                         Remover

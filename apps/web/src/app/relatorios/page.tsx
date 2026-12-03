@@ -11,7 +11,6 @@ import {
   cashMovementTypeLabels,
   paymentMethodLabels,
   saleStatusLabels,
-  whatsappMessageStatusLabels,
   type CashMovementDto,
   type CashReportDto,
   type ClientsReportDto,
@@ -21,17 +20,15 @@ import {
   type SalesReportDto,
   type StockAlertsReportDto,
   type StockMovementsReportDto,
-  type WhatsAppReportDto,
 } from "../../lib/types";
 
-type Tab = "vendas" | "estoque" | "caixa" | "clientes" | "whatsapp";
+type Tab = "vendas" | "estoque" | "caixa" | "clientes";
 
 const tabs: Array<{ id: Tab; label: string }> = [
   { id: "vendas", label: "Vendas" },
   { id: "estoque", label: "Estoque" },
   { id: "caixa", label: "Caixa e financeiro" },
   { id: "clientes", label: "Clientes" },
-  { id: "whatsapp", label: "WhatsApp" },
 ];
 
 const inputClass =
@@ -868,49 +865,9 @@ function ClientesTab({ from, to, reloadKey }: PeriodProps) {
             <p className="text-2xl font-semibold text-slate-900">{data.newClients}</p>
             <p className="text-sm text-slate-600">pela data de cadastro (UTC)</p>
           </div>
-          <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-            <p className="text-xs uppercase text-slate-400">Novos pets</p>
-            <p className="text-2xl font-semibold text-slate-900">{data.newPets}</p>
-            <p className="text-sm text-slate-600">pela data de cadastro (UTC)</p>
-          </div>
-          <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-            <p className="text-xs uppercase text-slate-400">Agendamentos no período</p>
-            <p className="text-2xl font-semibold text-slate-900">{data.services.completed}</p>
-            <p className="text-sm text-slate-600">concluído(s) pela data/hora de início</p>
-            <p className="mt-1 text-xs text-slate-500">
-              Confirmados: {data.services.confirmed} · Agendados: {data.services.scheduled} ·
-              Cancelados: {data.services.cancelled} · Não compareceu: {data.services.noShow}
-            </p>
-          </div>
         </div>
       )}
 
-      {data && (
-        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
-          <div className="border-b border-slate-100 px-4 py-3 text-xs font-semibold uppercase text-slate-500">
-            Novos pets por espécie
-          </div>
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
-                <th className="px-4 py-3">Espécie</th>
-                <th className="px-4 py-3">Pets cadastrados</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.petsBySpecies.map((row) => (
-                <tr key={row.species} className="border-b border-slate-100">
-                  <td className="px-4 py-3 text-slate-700">{row.label}</td>
-                  <td className="px-4 py-3 text-slate-900">{row.count}</td>
-                </tr>
-              ))}
-              {data.petsBySpecies.length === 0 && (
-                <EmptyRow colSpan={2} message="Nenhum pet cadastrado no período." />
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
       {!data && !error && (
         <p className="py-6 text-center text-sm text-slate-400">
           {loading ? "Carregando..." : "Sem dados."}
@@ -920,132 +877,6 @@ function ClientesTab({ from, to, reloadKey }: PeriodProps) {
   );
 }
 
-function WhatsAppTab({ from, to, reloadKey }: PeriodProps) {
-  const [data, setData] = useState<WhatsAppReportDto | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const params = buildPeriodParams(from, to);
-      setData(await api<WhatsAppReportDto>(`/api/reports/whatsapp?${params.toString()}`));
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Falha ao carregar o relatório.");
-    } finally {
-      setLoading(false);
-    }
-  }, [from, to, reloadKey]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const periodLabel = data ? `${data.period.from} a ${data.period.to} (UTC)` : "—";
-
-  return (
-    <div className="space-y-4">
-      <ErrorBanner error={error} />
-      <div className="flex items-center justify-between text-xs text-slate-400">
-        <span>Período: {periodLabel}</span>
-        <span>{data ? `Gerado em ${formatDateTime(data.generatedAt)}` : ""}</span>
-      </div>
-
-      {data && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-            <p className="text-xs uppercase text-slate-400">Mensagens no período</p>
-            <p className="text-2xl font-semibold text-slate-900">{data.total}</p>
-            <p className="text-sm text-slate-600">pela data de criação (UTC)</p>
-          </div>
-          <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-            <p className="text-xs uppercase text-slate-400">Entregues / lidas</p>
-            <p className="text-2xl font-semibold text-teal-700">
-              {data.states.delivered} / {data.states.read}
-            </p>
-            <p className="text-sm text-slate-600">
-              aceitas pela API: {data.states.accepted} (não confundir com entregues)
-            </p>
-          </div>
-          <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-            <p className="text-xs uppercase text-slate-400">Falhas</p>
-            <p className="text-2xl font-semibold text-red-600">{data.failed.count}</p>
-            <p className="text-sm text-slate-600">status final FAILED no período</p>
-          </div>
-          <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-            <p className="text-xs uppercase text-slate-400">Pendentes / canceladas</p>
-            <p className="text-2xl font-semibold text-slate-900">
-              {data.states.pending} / {data.states.cancelled}
-            </p>
-            <p className="text-sm text-slate-600">na fila ou canceladas antes do envio</p>
-          </div>
-        </div>
-      )}
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        {data && (
-          <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
-            <div className="border-b border-slate-100 px-4 py-3 text-xs font-semibold uppercase text-slate-500">
-              Mensagens por status atual
-            </div>
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Quantidade</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.byStatus.map((row) => (
-                  <tr key={row.status} className="border-b border-slate-100">
-                    <td className="px-4 py-3 text-slate-700">
-                      {whatsappMessageStatusLabels[row.status]}
-                    </td>
-                    <td className="px-4 py-3 text-slate-900">{row.count}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {data && (
-          <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
-            <div className="border-b border-slate-100 px-4 py-3 text-xs font-semibold uppercase text-slate-500">
-              Motivos de falha
-            </div>
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
-                  <th className="px-4 py-3">Motivo</th>
-                  <th className="px-4 py-3">Quantidade</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.failed.byReason.map((row) => (
-                  <tr key={row.reason} className="border-b border-slate-100">
-                    <td className="px-4 py-3 text-slate-700">{row.reason}</td>
-                    <td className="px-4 py-3 text-slate-900">{row.count}</td>
-                  </tr>
-                ))}
-                {data.failed.byReason.length === 0 && (
-                  <EmptyRow colSpan={2} message="Nenhuma falha no período." />
-                )}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {!data && !error && (
-        <p className="py-6 text-center text-sm text-slate-400">
-          {loading ? "Carregando..." : "Sem dados."}
-        </p>
-      )}
-    </div>
-  );
-}
 
 export default function RelatoriosPage() {
   const router = useRouter();
@@ -1184,7 +1015,6 @@ export default function RelatoriosPage() {
       {tab === "estoque" && <EstoqueTab {...periodProps} />}
       {tab === "caixa" && <CaixaTab {...periodProps} />}
       {tab === "clientes" && <ClientesTab {...periodProps} />}
-      {tab === "whatsapp" && <WhatsAppTab {...periodProps} />}
     </div>
   );
 }

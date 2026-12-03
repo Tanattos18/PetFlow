@@ -10,33 +10,27 @@ import type { Response } from "express";
 import {
   cashReportQuerySchema,
   clientsReportQuerySchema,
-  dashboardSummaryQuerySchema,
   overviewQuerySchema,
   salesReportQuerySchema,
   stockAlertsReportQuerySchema,
   stockMovementsReportQuerySchema,
-  whatsappReportQuerySchema,
   type CashReportQuery,
   type ClientsReportQuery,
-  type DashboardSummaryQuery,
   type OverviewQuery,
   type SalesReportQuery,
   type StockAlertsReportQuery,
   type StockMovementsReportQuery,
-  type WhatsAppReportQuery,
 } from "@petflow/shared";
 import { Auth, type AuthContext } from "../common/decorators/auth.decorator";
 import { ZodValidationPipe } from "../common/pipes/zod-validation.pipe";
 import { ReportsService, type CsvResult } from "./reports.service";
 
-const summaryPipe = new ZodValidationPipe(dashboardSummaryQuerySchema);
 const overviewPipe = new ZodValidationPipe(overviewQuerySchema);
 const salesPipe = new ZodValidationPipe(salesReportQuerySchema);
 const stockAlertsPipe = new ZodValidationPipe(stockAlertsReportQuerySchema);
 const stockMovementsPipe = new ZodValidationPipe(stockMovementsReportQuerySchema);
 const cashPipe = new ZodValidationPipe(cashReportQuerySchema);
 const clientsPipe = new ZodValidationPipe(clientsReportQuerySchema);
-const whatsappPipe = new ZodValidationPipe(whatsappReportQuerySchema);
 
 function isCsvResult(result: object | CsvResult): result is CsvResult {
   return typeof (result as CsvResult).csv === "string";
@@ -52,14 +46,6 @@ export class ReportsController {
       "Content-Disposition": `attachment; filename="${result.filename}"`,
     });
     return new StreamableFile(Buffer.from(result.csv, "utf8"));
-  }
-
-  @Get("summary")
-  summary(
-    @Auth() auth: AuthContext,
-    @Query(summaryPipe) query: DashboardSummaryQuery,
-  ) {
-    return this.reports.summary(auth, query);
   }
 
   @Get("overview")
@@ -111,13 +97,5 @@ export class ReportsController {
     @Query(clientsPipe) query: ClientsReportQuery,
   ) {
     return this.reports.clients(auth, query);
-  }
-
-  @Get("whatsapp")
-  whatsapp(
-    @Auth() auth: AuthContext,
-    @Query(whatsappPipe) query: WhatsAppReportQuery,
-  ) {
-    return this.reports.whatsapp(auth, query);
   }
 }

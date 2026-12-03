@@ -332,8 +332,6 @@ const optionalIdField = z.string().trim().min(1).max(60).optional().nullable();
 
 /**
  * Item de venda: produto (baixa estoque) ou serviço (banho, tosa...).
- * Serviço pode apontar o agendamento que está sendo cobrado — nesse caso
- * a quantidade é sempre 1 e o agendamento fica vinculado à venda.
  * Sem `kind`, o item é tratado como produto (compatível com a Etapa 3).
  */
 export const createSaleItemSchema = z
@@ -341,7 +339,6 @@ export const createSaleItemSchema = z
     kind: saleItemKindSchema.default("PRODUCT"),
     productId: optionalIdField,
     serviceId: optionalIdField,
-    appointmentId: optionalIdField,
     quantity: positiveQuantityFieldSchema,
   })
   .superRefine((value, ctx) => {
@@ -349,11 +346,11 @@ export const createSaleItemSchema = z
       if (!value.productId) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["productId"], message: "Produto é obrigatório" });
       }
-      if (value.serviceId || value.appointmentId) {
+      if (value.serviceId) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["serviceId"],
-          message: "Item de produto não aceita serviço ou agendamento",
+          message: "Item de produto não aceita serviço",
         });
       }
       return;
@@ -373,13 +370,6 @@ export const createSaleItemSchema = z
         code: z.ZodIssueCode.custom,
         path: ["quantity"],
         message: "Quantidade de serviço deve ser um número inteiro",
-      });
-    }
-    if (value.appointmentId && Number(value.quantity) !== 1) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["quantity"],
-        message: "Serviço de agendamento é cobrado com quantidade 1",
       });
     }
   });
@@ -525,49 +515,8 @@ export const cashSummaryQuerySchema = z.object({
 export type CashSummaryQuery = z.infer<typeof cashSummaryQuerySchema>;
 
 // ---------------------------------------------------------------------------
-// Etapa 5 — clientes, pets e serviços
+// Etapa 5 — clientes e serviços
 // ---------------------------------------------------------------------------
-
-export const petSpeciesSchema = z.enum([
-  "DOG",
-  "CAT",
-  "BIRD",
-  "RODENT",
-  "REPTILE",
-  "FISH",
-  "OTHER",
-]);
-export type PetSpecies = z.infer<typeof petSpeciesSchema>;
-
-export const petSexSchema = z.enum(["MALE", "FEMALE", "UNKNOWN"]);
-export type PetSex = z.infer<typeof petSexSchema>;
-
-export const petSpeciesLabels: Record<PetSpecies, string> = {
-  DOG: "Cachorro",
-  CAT: "Gato",
-  BIRD: "Ave",
-  RODENT: "Roedor",
-  REPTILE: "Réptil",
-  FISH: "Peixe",
-  OTHER: "Outro",
-};
-
-export const petSexLabels: Record<PetSex, string> = {
-  MALE: "Macho",
-  FEMALE: "Fêmea",
-  UNKNOWN: "Não informado",
-};
-
-export const petSizeSchema = z.enum(["MINI", "SMALL", "MEDIUM", "LARGE", "GIANT"]);
-export type PetSize = z.infer<typeof petSizeSchema>;
-
-export const petSizeLabels: Record<PetSize, string> = {
-  MINI: "Mini (até 3 kg)",
-  SMALL: "Pequeno (3 a 10 kg)",
-  MEDIUM: "Médio (10 a 25 kg)",
-  LARGE: "Grande (25 a 45 kg)",
-  GIANT: "Gigante (acima de 45 kg)",
-};
 
 export function normalizePhone(value: string): string {
   return value.replace(/\D+/g, "");
@@ -618,65 +567,6 @@ export const listClientsQuerySchema = paginationQuerySchema.extend({
 });
 export type ListClientsQuery = z.infer<typeof listClientsQuerySchema>;
 
-const weightField = z
-  .union([z.number(), z.string()])
-  .transform((value) => (typeof value === "number" ? String(value) : value.trim()))
-  .refine(
-    (value) =>
-      /^\d+(\.\d{1,2})?$/.test(value) && Number(value) > 0 && Number(value) <= 999.99,
-    "Peso inválido (máximo 999,99)",
-  );
-
-const petBaseSchema = z.object({
-  clientId: z.string().trim().min(1, "Responsável é obrigatório").max(60),
-  name: nameField,
-  species: petSpeciesSchema,
-  breed: optionalText(80),
-  sex: petSexSchema.default("UNKNOWN"),
-  birthDate: dateField.optional().nullable(),
-  weight: weightField.optional().nullable(),
-  color: optionalText(60),
-  size: petSizeSchema.optional().nullable(),
-  microchip: z
-    .string()
-    .trim()
-    .max(30, "Microchip deve ter no máximo 30 caracteres")
-    .optional()
-    .nullable(),
-  /** Avisos que a equipe precisa ver antes de atender (ex.: morde, alérgico). */
-  alerts: optionalText(300),
-  notes: optionalText(500),
-});
-
-function checkPetBirthDate(
-  value: { birthDate?: string | null },
-  ctx: z.RefinementCtx,
-) {
-  if (value.birthDate && value.birthDate > new Date().toISOString().slice(0, 10)) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ["birthDate"],
-      message: "Data de nascimento não pode ser no futuro",
-    });
-  }
-}
-
-export const createPetSchema = petBaseSchema.superRefine(checkPetBirthDate);
-export type CreatePetInput = z.infer<typeof createPetSchema>;
-
-export const updatePetSchema = petBaseSchema.partial().superRefine(checkPetBirthDate);
-export type UpdatePetInput = z.infer<typeof updatePetSchema>;
-
-export const listPetsQuerySchema = paginationQuerySchema.extend({
-  search: z.string().trim().max(120).optional(),
-  clientId: z.string().trim().max(60).optional(),
-  species: petSpeciesSchema.optional(),
-  status: recordStatusSchema.optional(),
-  orderBy: z.enum(["name", "createdAt"]).default("name"),
-  direction: z.enum(["asc", "desc"]).default("asc"),
-});
-export type ListPetsQuery = z.infer<typeof listPetsQuerySchema>;
-
 export const createServiceSchema = z.object({
   name: nameField,
   description: optionalText(1000),
@@ -701,245 +591,6 @@ export const listServicesQuerySchema = paginationQuerySchema.extend({
   direction: z.enum(["asc", "desc"]).default("asc"),
 });
 export type ListServicesQuery = z.infer<typeof listServicesQuerySchema>;
-
-// ---------------------------------------------------------------------------
-// Etapa 6 — integração com WhatsApp
-// ---------------------------------------------------------------------------
-
-export const whatsappConfigStatusSchema = z.enum([
-  "NOT_CONFIGURED",
-  "CONFIGURED",
-  "ACTIVE",
-  "ERROR",
-  "DISCONNECTED",
-]);
-export type WhatsAppConfigStatus = z.infer<typeof whatsappConfigStatusSchema>;
-
-export const whatsappConfigStatusLabels: Record<WhatsAppConfigStatus, string> = {
-  NOT_CONFIGURED: "Não configurado",
-  CONFIGURED: "Configurado",
-  ACTIVE: "Ativo",
-  ERROR: "Erro",
-  DISCONNECTED: "Desconectado",
-};
-
-export const updateWhatsAppConfigSchema = z.object({
-  phoneNumberId: z.string().trim().max(60).optional().nullable(),
-  wabaId: z.string().trim().max(60).optional().nullable(),
-  displayName: optionalText(120),
-  reminderTemplateId: z.string().trim().max(60).optional().nullable(),
-  reminderLeadMinutes: z.coerce
-    .number()
-    .int("Antecedência deve ser um número inteiro de minutos")
-    .min(5, "Antecedência mínima de 5 minutos")
-    .max(40320, "Antecedência máxima de 28 dias (40320 minutos)")
-    .optional(),
-  readyTemplateId: z.string().trim().max(60).optional().nullable(),
-  healthReminderTemplateId: z.string().trim().max(60).optional().nullable(),
-  healthReminderLeadDays: z.coerce
-    .number()
-    .int("Antecedência deve ser um número inteiro de dias")
-    .min(0, "Antecedência mínima de 0 dias")
-    .max(60, "Antecedência máxima de 60 dias")
-    .optional(),
-});
-export type UpdateWhatsAppConfigInput = z.infer<typeof updateWhatsAppConfigSchema>;
-
-export const updateWhatsAppConfigStatusSchema = z.object({
-  status: z.enum(["CONFIGURED", "DISCONNECTED"]),
-});
-export type UpdateWhatsAppConfigStatusInput = z.infer<
-  typeof updateWhatsAppConfigStatusSchema
->;
-
-export const whatsappTemplateCategorySchema = z.enum([
-  "UTILITY",
-  "MARKETING",
-  "AUTHENTICATION",
-]);
-export type WhatsAppTemplateCategory = z.infer<typeof whatsappTemplateCategorySchema>;
-
-export const whatsappTemplateApprovalSchema = z.enum([
-  "PENDING_APPROVAL",
-  "APPROVED",
-  "REJECTED",
-]);
-export type WhatsAppTemplateApproval = z.infer<typeof whatsappTemplateApprovalSchema>;
-
-export const whatsappTemplateApprovalLabels: Record<WhatsAppTemplateApproval, string> = {
-  PENDING_APPROVAL: "Aguardando aprovação",
-  APPROVED: "Aprovado",
-  REJECTED: "Rejeitado",
-};
-
-export const whatsappTemplateCategoryLabels: Record<WhatsAppTemplateCategory, string> = {
-  UTILITY: "Utilidade",
-  MARKETING: "Marketing",
-  AUTHENTICATION: "Autenticação",
-};
-
-const whatsappTemplateNameSchema = z
-  .string()
-  .trim()
-  .min(3, "Nome do template deve ter ao menos 3 caracteres")
-  .max(64, "Nome do template deve ter no máximo 64 caracteres")
-  .regex(
-    /^[a-z0-9_]+$/,
-    "Nome do template deve conter apenas minúsculas, números e sublinhado",
-  );
-
-const whatsappLanguageSchema = z
-  .string()
-  .trim()
-  .regex(/^[a-z]{2}([_-][A-Z]{2})?$/, "Idioma inválido (ex.: pt_BR, en_US)");
-
-/** Conta as variáveis {{1}}, {{2}}... exigidas pelo corpo do template. */
-export function templateVariableCount(body: string): number {
-  const matches = [...body.matchAll(/\{\{(\d+)\}\}/g)].map((match) => Number(match[1]));
-  if (matches.length === 0) return 0;
-  return Math.max(...matches);
-}
-
-function checkTemplateBody(body: string, ctx: z.RefinementCtx) {
-  const numbers = [...body.matchAll(/\{\{(\d+)\}\}/g)]
-    .map((match) => Number(match[1]))
-    .sort((a, b) => a - b);
-  const unique = [...new Set(numbers)];
-  const contiguous = unique.every((value, index) => value === index + 1);
-  if (!contiguous) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ["body"],
-      message: "Variáveis devem ser {{1}}, {{2}}... sequenciais",
-    });
-  }
-}
-
-const whatsappTemplateBodySchema = z
-  .string()
-  .trim()
-  .min(1, "Corpo do template é obrigatório")
-  .max(1024, "Corpo do template deve ter no máximo 1024 caracteres")
-  .superRefine(checkTemplateBody);
-
-export const createWhatsAppTemplateSchema = z.object({
-  name: whatsappTemplateNameSchema,
-  language: whatsappLanguageSchema.default("pt_BR"),
-  category: whatsappTemplateCategorySchema.default("UTILITY"),
-  body: whatsappTemplateBodySchema,
-  providerReference: optionalText(120),
-});
-export type CreateWhatsAppTemplateInput = z.infer<typeof createWhatsAppTemplateSchema>;
-
-export const updateWhatsAppTemplateSchema = createWhatsAppTemplateSchema
-  .partial()
-  .extend({
-    approval: whatsappTemplateApprovalSchema.optional(),
-    status: recordStatusSchema.optional(),
-  });
-export type UpdateWhatsAppTemplateInput = z.infer<typeof updateWhatsAppTemplateSchema>;
-
-export const listWhatsAppTemplatesQuerySchema = paginationQuerySchema.extend({
-  search: z.string().trim().max(120).optional(),
-  status: recordStatusSchema.optional(),
-  approval: whatsappTemplateApprovalSchema.optional(),
-  orderBy: z.enum(["name", "createdAt"]).default("createdAt"),
-  direction: z.enum(["asc", "desc"]).default("desc"),
-});
-export type ListWhatsAppTemplatesQuery = z.infer<typeof listWhatsAppTemplatesQuerySchema>;
-
-export const whatsappConsentStatusSchema = z.enum(["OPTED_IN", "OPTED_OUT"]);
-export type WhatsAppConsentStatus = z.infer<typeof whatsappConsentStatusSchema>;
-
-export const whatsappConsentSourceSchema = z.enum(["MANUAL", "REPLY", "IMPORT"]);
-export type WhatsAppConsentSource = z.infer<typeof whatsappConsentSourceSchema>;
-
-export const whatsappConsentStatusLabels: Record<WhatsAppConsentStatus, string> = {
-  OPTED_IN: "Com consentimento",
-  OPTED_OUT: "Descadastrado",
-};
-
-export const whatsappConsentSourceLabels: Record<WhatsAppConsentSource, string> = {
-  MANUAL: "Registro manual",
-  REPLY: "Resposta no WhatsApp",
-  IMPORT: "Importação",
-};
-
-export const upsertWhatsAppConsentSchema = z.object({
-  status: whatsappConsentStatusSchema,
-  source: whatsappConsentSourceSchema.default("MANUAL"),
-  notes: optionalText(500),
-});
-export type UpsertWhatsAppConsentInput = z.infer<typeof upsertWhatsAppConsentSchema>;
-
-export const listWhatsAppConsentsQuerySchema = paginationQuerySchema.extend({
-  search: z.string().trim().max(120).optional(),
-  status: whatsappConsentStatusSchema.optional(),
-  clientId: z.string().trim().max(60).optional(),
-});
-export type ListWhatsAppConsentsQuery = z.infer<typeof listWhatsAppConsentsQuerySchema>;
-
-export const whatsappMessageStatusSchema = z.enum([
-  "PENDING",
-  "PROCESSING",
-  "ACCEPTED",
-  "SENT",
-  "DELIVERED",
-  "READ",
-  "FAILED",
-  "CANCELLED",
-]);
-export type WhatsAppMessageStatus = z.infer<typeof whatsappMessageStatusSchema>;
-
-export const whatsappMessageStatusLabels: Record<WhatsAppMessageStatus, string> = {
-  PENDING: "Pendente",
-  PROCESSING: "Processando",
-  ACCEPTED: "Aceita pelo provedor",
-  SENT: "Enviada",
-  DELIVERED: "Entregue",
-  READ: "Lida",
-  FAILED: "Falha",
-  CANCELLED: "Cancelada",
-};
-
-export const whatsappMessageOriginSchema = z.enum([
-  "MANUAL",
-  "SERVICE_REMINDER",
-  "PET_READY",
-  "HEALTH_REMINDER",
-]);
-export type WhatsAppMessageOrigin = z.infer<typeof whatsappMessageOriginSchema>;
-
-export const createWhatsAppMessageSchema = z.object({
-  clientId: z.string().trim().min(1, "Cliente é obrigatório").max(60),
-  templateId: z.string().trim().min(1, "Template é obrigatório").max(60),
-  variables: z
-    .array(z.string().trim().max(1024, "Variável deve ter no máximo 1024 caracteres"))
-    .max(10, "Máximo de 10 variáveis")
-    .default([]),
-  idempotencyKey: z.string().trim().min(6).max(64).optional(),
-});
-export type CreateWhatsAppMessageInput = z.infer<typeof createWhatsAppMessageSchema>;
-
-export const listWhatsAppMessagesQuerySchema = paginationQuerySchema.extend({
-  from: dateField.optional(),
-  to: dateField.optional(),
-  status: whatsappMessageStatusSchema.optional(),
-  origin: whatsappMessageOriginSchema.optional(),
-  clientId: z.string().trim().max(60).optional(),
-  templateId: z.string().trim().max(60).optional(),
-  search: z.string().trim().max(40).optional(),
-});
-export type ListWhatsAppMessagesQuery = z.infer<typeof listWhatsAppMessagesQuerySchema>;
-
-export const cancelWhatsAppMessageSchema = z.object({
-  reason: z
-    .string()
-    .trim()
-    .min(3, "Motivo é obrigatório para cancelamento")
-    .max(300, "Motivo deve ter no máximo 300 caracteres"),
-});
-export type CancelWhatsAppMessageInput = z.infer<typeof cancelWhatsAppMessageSchema>;
 
 // ---------------------------------------------------------------------------
 // Etapa 7 — dashboard e relatórios
@@ -999,9 +650,6 @@ const reportPeriodBase = z.object({
   to: reportDateField.optional(),
 });
 
-export const dashboardSummaryQuerySchema = reportPeriodBase.superRefine(checkReportPeriod);
-export type DashboardSummaryQuery = z.infer<typeof dashboardSummaryQuerySchema>;
-
 export const reportFormatSchema = z.enum(["json", "csv"]).default("json");
 export type ReportFormat = z.infer<typeof reportFormatSchema>;
 
@@ -1037,153 +685,6 @@ export type CashReportQuery = z.infer<typeof cashReportQuerySchema>;
 
 export const clientsReportQuerySchema = reportPeriodBase.superRefine(checkReportPeriod);
 export type ClientsReportQuery = z.infer<typeof clientsReportQuerySchema>;
-
-export const whatsappReportQuerySchema = reportPeriodBase.superRefine(checkReportPeriod);
-export type WhatsAppReportQuery = z.infer<typeof whatsappReportQuerySchema>;
-
-// ---------------------------------------------------------------------------
-// Etapa 8 — agendamentos
-// ---------------------------------------------------------------------------
-
-export const appointmentStatusSchema = z.enum([
-  "SCHEDULED",
-  "CONFIRMED",
-  "CHECKED_IN",
-  "IN_PROGRESS",
-  "READY",
-  "COMPLETED",
-  "CANCELLED",
-  "NO_SHOW",
-]);
-export type AppointmentStatus = z.infer<typeof appointmentStatusSchema>;
-
-export const appointmentStatusLabels: Record<AppointmentStatus, string> = {
-  SCHEDULED: "Agendado",
-  CONFIRMED: "Confirmado",
-  CHECKED_IN: "Chegou",
-  IN_PROGRESS: "Em atendimento",
-  READY: "Pronto para buscar",
-  COMPLETED: "Concluído",
-  CANCELLED: "Cancelado",
-  NO_SHOW: "Não compareceu",
-};
-
-/**
- * Status que ocupam horário. O conflito é verificado por profissional
- * (agendamentos sem profissional disputam entre si a mesma agenda).
- */
-export const APPOINTMENT_BLOCKING_STATUSES: readonly AppointmentStatus[] = [
-  "SCHEDULED",
-  "CONFIRMED",
-  "CHECKED_IN",
-  "IN_PROGRESS",
-  "READY",
-];
-
-/** Antes da chegada do pet — só aqui o lembrete e o "não compareceu" valem. */
-export const APPOINTMENT_PRE_ARRIVAL_STATUSES: readonly AppointmentStatus[] = [
-  "SCHEDULED",
-  "CONFIRMED",
-];
-
-/** Colunas do quadro de banho e tosa do dia, na ordem do fluxo. */
-export const APPOINTMENT_BOARD_STATUSES: readonly AppointmentStatus[] = [
-  "SCHEDULED",
-  "CONFIRMED",
-  "CHECKED_IN",
-  "IN_PROGRESS",
-  "READY",
-  "COMPLETED",
-];
-
-/** Aviso "pet pronto" exige template com exatamente 2 variáveis (pet, serviço). */
-export const PET_READY_VARIABLE_COUNT = 2;
-
-/** Status finais — nenhuma transição posterior é aceita. */
-export const APPOINTMENT_TERMINAL_STATUSES: readonly AppointmentStatus[] = [
-  "COMPLETED",
-  "CANCELLED",
-  "NO_SHOW",
-];
-
-/** Lembrete de agendamento exige template com exatamente 3 variáveis. */
-export const APPOINTMENT_REMINDER_VARIABLE_COUNT = 3;
-export const APPOINTMENT_REMINDER_LEAD_MIN = 5;
-export const APPOINTMENT_REMINDER_LEAD_MAX = 40320;
-export const APPOINTMENT_REMINDER_LEAD_DEFAULT = 1440;
-
-const localDateTimeField = z
-  .string()
-  .trim()
-  .regex(
-    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/,
-    "Data e hora devem estar no formato YYYY-MM-DDTHH:mm",
-  )
-  .refine(
-    (value) =>
-      !Number.isNaN(Date.parse(`${value}:00.000Z`)) &&
-      new Date(`${value}:00.000Z`).toISOString().slice(0, 16) === value,
-    "Data e hora inválidas",
-  );
-
-export const createAppointmentSchema = z.object({
-  clientId: z.string().trim().min(1, "Cliente é obrigatório").max(60),
-  petId: z.string().trim().max(60).optional().nullable(),
-  serviceId: z.string().trim().min(1, "Serviço é obrigatório").max(60),
-  staffUserId: z.string().trim().max(60).optional().nullable(),
-  startLocal: localDateTimeField,
-  utcOffsetMinutes: z.coerce
-    .number()
-    .int("Fuso horário deve ser um número inteiro de minutos")
-    .min(-840, "Fuso horário inválido (mínimo −14h)")
-    .max(840, "Fuso horário inválido (máximo +14h)"),
-  durationMinutes: z.coerce
-    .number()
-    .int("Duração deve ser um número inteiro de minutos")
-    .min(1, "Duração mínima de 1 minuto")
-    .max(1440, "Duração máxima de 1440 minutos (24h)"),
-  notes: optionalText(1000),
-});
-export type CreateAppointmentInput = z.infer<typeof createAppointmentSchema>;
-
-export const updateAppointmentSchema = createAppointmentSchema.partial();
-export type UpdateAppointmentInput = z.infer<typeof updateAppointmentSchema>;
-
-export const updateAppointmentStatusSchema = z.object({
-  status: z.enum(["CONFIRMED", "CHECKED_IN", "IN_PROGRESS", "READY", "COMPLETED", "NO_SHOW"]),
-});
-export type UpdateAppointmentStatusInput = z.infer<
-  typeof updateAppointmentStatusSchema
->;
-
-export const cancelAppointmentSchema = z.object({
-  reason: z
-    .string()
-    .trim()
-    .min(3, "Motivo é obrigatório para cancelamento")
-    .max(500, "Motivo deve ter no máximo 500 caracteres"),
-});
-export type CancelAppointmentInput = z.infer<typeof cancelAppointmentSchema>;
-
-export const listAppointmentsQuerySchema = paginationQuerySchema
-  .extend({
-    from: reportDateField.optional(),
-    to: reportDateField.optional(),
-    status: appointmentStatusSchema.optional(),
-    clientId: z.string().trim().max(60).optional(),
-    petId: z.string().trim().max(60).optional(),
-    serviceId: z.string().trim().max(60).optional(),
-    staffUserId: z.string().trim().max(60).optional(),
-    search: z.string().trim().max(120).optional(),
-  })
-  .superRefine(checkReportPeriod);
-export type ListAppointmentsQuery = z.infer<typeof listAppointmentsQuerySchema>;
-
-export const appointmentBoardQuerySchema = z.object({
-  day: reportDateField,
-  staffUserId: z.string().trim().max(60).optional(),
-});
-export type AppointmentBoardQuery = z.infer<typeof appointmentBoardQuerySchema>;
 
 // ---------------------------------------------------------------------------
 // Etapa 9 — assinaturas e gestão comercial
@@ -1289,81 +790,5 @@ export type CancelTenantSubscriptionInput = z.infer<
   typeof cancelTenantSubscriptionSchema
 >;
 
-// ---------------------------------------------------------------------------
-// Etapa 10 — carteira de saúde do pet
-// ---------------------------------------------------------------------------
-
-export const petHealthTypeSchema = z.enum([
-  "VACCINE",
-  "DEWORMER",
-  "ANTIPARASITIC",
-  "MEDICATION",
-  "EXAM",
-  "OTHER",
-]);
-export type PetHealthType = z.infer<typeof petHealthTypeSchema>;
-
-export const petHealthTypeLabels: Record<PetHealthType, string> = {
-  VACCINE: "Vacina",
-  DEWORMER: "Vermífugo",
-  ANTIPARASITIC: "Antipulgas/carrapatos",
-  MEDICATION: "Medicamento",
-  EXAM: "Exame",
-  OTHER: "Outro",
-};
-
-/** Lembrete de saúde exige template com exatamente 3 variáveis (pet, item, data). */
-export const HEALTH_REMINDER_VARIABLE_COUNT = 3;
-export const HEALTH_REMINDER_LEAD_DAYS_DEFAULT = 3;
-/** Hora local (de parede) em que o lembrete de saúde é enviado. */
-export const HEALTH_REMINDER_SEND_HOUR = 9;
-
-const petHealthBaseSchema = z.object({
-  type: petHealthTypeSchema,
-  name: z.string().trim().min(2, "Nome deve ter ao menos 2 caracteres").max(120),
-  appliedOn: reportDateField,
-  nextDueOn: reportDateField.optional().nullable(),
-  notes: optionalText(500),
-  /** Fuso de quem registra (min, leste-positivo; Brasil: -180) — horário do lembrete. */
-  utcOffsetMinutes: z.coerce.number().int().min(-840).max(840).optional(),
-});
-
-function checkPetHealthDates(
-  value: { appliedOn?: string; nextDueOn?: string | null },
-  ctx: z.RefinementCtx,
-) {
-  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
-  if (value.appliedOn && value.appliedOn > tomorrow) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ["appliedOn"],
-      message: "Data de aplicação não pode ser no futuro",
-    });
-  }
-  if (value.appliedOn && value.nextDueOn && value.nextDueOn <= value.appliedOn) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ["nextDueOn"],
-      message: "Próxima dose deve ser depois da data de aplicação",
-    });
-  }
-}
-
-export const createPetHealthRecordSchema = petHealthBaseSchema.superRefine(checkPetHealthDates);
-export type CreatePetHealthRecordInput = z.infer<typeof createPetHealthRecordSchema>;
-
-export const updatePetHealthRecordSchema = petHealthBaseSchema
-  .partial()
-  .superRefine(checkPetHealthDates);
-export type UpdatePetHealthRecordInput = z.infer<typeof updatePetHealthRecordSchema>;
-
-export const listHealthDueQuerySchema = z.object({
-  days: z.coerce.number().int().min(0).max(365).default(30),
-  /** Data local de quem consulta (YYYY-MM-DD); padrão: data UTC do servidor. */
-  today: reportDateField.optional(),
-  page: z.coerce.number().int().min(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(50),
-});
-export type ListHealthDueQuery = z.infer<typeof listHealthDueQuerySchema>;
 export * from "./barcode";
 export * from "./pix";

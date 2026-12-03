@@ -2,6 +2,42 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [Separação] - 2026-12-03 - PetFlow Loja e PetFlow Banho e Tosa
+
+O PetFlow passa a ser 2 sistemas (ver `docs/architecture/SISTEMAS.md`).
+Este repositório é o **PetFlow Loja**. Código anterior completo na tag
+`v1-completo-antes-da-separacao`.
+
+### Removido (vai para o PetFlow Banho e Tosa)
+
+- Agenda, quadro do dia, pets, carteira de saúde e WhatsApp: módulos da
+  API (`appointments`, `pets`, `pet-health`, `whatsapp`), `apps/worker`,
+  `packages/whatsapp`, telas `/agenda`, `/pets`, `/saude`, `/whatsapp`,
+  schemas do `@petflow/shared`, variáveis `WHATSAPP_*` e testes.
+- Migration `20261203150000_separacao_banho_tosa_whatsapp`: apaga as
+  tabelas `Pet`, `Appointment`, `PetHealthRecord`, `WhatsApp*` e a coluna
+  `SaleItem.appointmentId` (fazer backup antes em produção).
+- PDV antigo (`/pdv`, cobrava agendamento) e dashboard antigo
+  (`/dashboard`, `GET /api/reports/summary`, relatório de WhatsApp):
+  substituídos pela Frente de caixa e pelo painel da página inicial.
+
+### Adicionado
+
+- **Serviços na Frente de caixa**: botões com cada serviço ativo e preço;
+  serviço e produto na mesma venda.
+- Página inicial: módulos visíveis só para a administradora, agrupados em
+  Vendas e caixa, Estoque, Clientes e serviços, Gestão. Topo "PetFlow Loja".
+- `docs/architecture/SISTEMAS.md`: os 2 sistemas, a fronteira e onde está
+  o código removido.
+
+### Alterado
+
+- Seed de demonstração: banho e tosa entram como vendas de serviço no
+  caixa; sem pets, agenda, saúde, WhatsApp e usuária "Tosadora".
+- Ficha do cliente sem pets e consentimento; relatório de clientes só com
+  novos clientes.
+- `iniciar-petflow.bat` abre 2 janelas (API e painel), sem worker.
+
 ## [Não categorizado] - 2026-12-03 - Correções da auditoria
 
 ### Corrigido

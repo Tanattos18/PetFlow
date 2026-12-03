@@ -51,17 +51,8 @@ function past(dayOffset: number, hhmm: string): Date {
   return new Date(Math.min(at(dayOffset, hhmm).getTime(), Date.now() - 5 * 60_000));
 }
 
-function wall(date: Date): string {
-  const shifted = new Date(date.getTime() + OFFSET_MIN * 60_000);
-  return shifted.toISOString().slice(0, 16);
-}
-
 function money(cents: number): number {
   return cents / 100;
-}
-
-function phoneDigits(phone: string): string {
-  return phone.replace(/\D/g, "");
 }
 
 let lcg = 42;
@@ -176,64 +167,6 @@ const CLIENTS: ClientRow[] = [
   { name: "Sabrina Pinto", mobile: "(11) 98455-6677", email: "sabrina.pinto@email.com", city: "Osasco" },
   { name: "Otávio Cardoso", mobile: "(11) 99566-7788", email: "otavio.cardoso@email.com", city: "São Paulo" },
 ];
-
-type PetRow = {
-  clientIndex: number;
-  name: string;
-  species: "DOG" | "CAT" | "BIRD";
-  breed: string;
-  sex: "MALE" | "FEMALE";
-  birthYear: number;
-  weight: number;
-  color: string;
-};
-
-const PETS: PetRow[] = [
-  { clientIndex: 0, name: "Thor", species: "DOG", breed: "Golden Retriever", sex: "MALE", birthYear: 2022, weight: 32.5, color: "Dourado" },
-  { clientIndex: 0, name: "Mel", species: "CAT", breed: "Persa", sex: "FEMALE", birthYear: 2021, weight: 4.2, color: "Branco" },
-  { clientIndex: 1, name: "Bob", species: "DOG", breed: "Bulldog Francês", sex: "MALE", birthYear: 2023, weight: 12.4, color: "Malhado" },
-  { clientIndex: 2, name: "Nina", species: "CAT", breed: "Siamês", sex: "FEMALE", birthYear: 2020, weight: 3.8, color: "Creme" },
-  { clientIndex: 3, name: "Rex", species: "DOG", breed: "Pastor Alemão", sex: "MALE", birthYear: 2021, weight: 34.1, color: "Preto e marrom" },
-  { clientIndex: 4, name: "Luna", species: "DOG", breed: "Shih Tzu", sex: "FEMALE", birthYear: 2022, weight: 6.7, color: "Branco e marrom" },
-  { clientIndex: 4, name: "Simba", species: "CAT", breed: "Maine Coon", sex: "MALE", birthYear: 2023, weight: 6.9, color: "Tigrado" },
-  { clientIndex: 5, name: "Zeca", species: "DOG", breed: "Beagle", sex: "MALE", birthYear: 2020, weight: 11.8, color: "Tricolor" },
-  { clientIndex: 6, name: "Amora", species: "CAT", breed: "Siamês", sex: "FEMALE", birthYear: 2024, weight: 2.9, color: "Cinza" },
-  { clientIndex: 7, name: "Bento", species: "DOG", breed: "Labrador", sex: "MALE", birthYear: 2019, weight: 31.2, color: "Preto" },
-  { clientIndex: 8, name: "Kiara", species: "DOG", breed: "Poodle", sex: "FEMALE", birthYear: 2022, weight: 8.4, color: "Caramelo" },
-  { clientIndex: 9, name: "Fred", species: "CAT", breed: "SRD", sex: "MALE", birthYear: 2021, weight: 4.6, color: "Cinza listrado" },
-  { clientIndex: 10, name: "Pipoca", species: "DOG", breed: "Pomerânia", sex: "FEMALE", birthYear: 2023, weight: 3.1, color: "Laranja" },
-  { clientIndex: 11, name: "Tico", species: "BIRD", breed: "Calopsita", sex: "MALE", birthYear: 2022, weight: 0.09, color: "Cinza e amarelo" },
-  { clientIndex: 12, name: "Bela", species: "DOG", breed: "Cocker Spaniel", sex: "FEMALE", birthYear: 2020, weight: 12.9, color: "Chocolate" },
-  { clientIndex: 13, name: "Toby", species: "DOG", breed: "Shiba Inu", sex: "MALE", birthYear: 2023, weight: 10.2, color: "Vermelho" },
-  { clientIndex: 14, name: "Jade", species: "CAT", breed: "Ragdoll", sex: "FEMALE", birthYear: 2022, weight: 5.1, color: "Branco e azul" },
-  { clientIndex: 15, name: "Nino", species: "DOG", breed: "Jack Russell", sex: "MALE", birthYear: 2021, weight: 7.3, color: "Branco e marrom" },
-  { clientIndex: 16, name: "Frida", species: "DOG", breed: "Dachshund", sex: "FEMALE", birthYear: 2022, weight: 6.1, color: "Preto e marrom" },
-  { clientIndex: 17, name: "Oscar", species: "CAT", breed: "SRD", sex: "MALE", birthYear: 2019, weight: 5.4, color: "Preto" },
-  { clientIndex: 18, name: "Polenta", species: "DOG", breed: "Golden Retriever", sex: "FEMALE", birthYear: 2024, weight: 9.8, color: "Creme" },
-  { clientIndex: 19, name: "Luke", species: "DOG", breed: "Rottweiler", sex: "MALE", birthYear: 2021, weight: 41.3, color: "Preto e marrom" },
-  { clientIndex: 20, name: "Maya", species: "CAT", breed: "Angorá", sex: "FEMALE", birthYear: 2023, weight: 3.6, color: "Branco" },
-  { clientIndex: 21, name: "Kiko", species: "DOG", breed: "Pinscher", sex: "MALE", birthYear: 2020, weight: 4.2, color: "Marrom" },
-  { clientIndex: 22, name: "Bolinha", species: "DOG", breed: "Poodle", sex: "FEMALE", birthYear: 2024, weight: 2.8, color: "Branco" },
-  { clientIndex: 23, name: "Salsicha", species: "DOG", breed: "Dachshund", sex: "MALE", birthYear: 2018, weight: 7.9, color: "Preto" },
-];
-
-/** Porte derivado do peso (mesmas faixas dos rótulos do sistema). */
-function sizeFromWeight(weight: number): "MINI" | "SMALL" | "MEDIUM" | "LARGE" | "GIANT" {
-  if (weight < 3) return "MINI";
-  if (weight < 10) return "SMALL";
-  if (weight < 25) return "MEDIUM";
-  if (weight < 45) return "LARGE";
-  return "GIANT";
-}
-
-/** Alertas de manejo para a equipe (Etapa 10). */
-const PET_ALERTS: Record<string, string> = {
-  Rex: "Morde ao cortar unhas — usar focinheira",
-  Luke: "Reativo com outros cães — atender sozinho",
-  Salsicha: "Idoso, cardiopata — secador em temperatura baixa",
-  Mel: "Alérgica a shampoo com perfume",
-  Kiko: "Muito agitado, chega a tremer — falar baixo",
-};
 
 const PLAN_ROWS = [
   { name: "Banho Mensal Ilimitado", price: 189.9, durationDays: 30, description: "Banhos ilimitados por 30 dias" },
@@ -474,36 +407,6 @@ async function main() {
       }
       counts.clients = CLIENTS.length;
 
-      const petIdsByClient = new Map<string, string[]>();
-      const allPetIds: string[] = [];
-      for (const row of PETS) {
-        const clientId = clientIds[row.clientIndex];
-        const created = await tx.pet.create({
-          data: {
-            companyId,
-            clientId,
-            name: row.name,
-            species: row.species,
-            breed: row.breed,
-            sex: row.sex,
-            birthDate: new Date(Date.UTC(row.birthYear, randInt(0, 11), randInt(1, 28))),
-            weight: row.weight,
-            color: row.color,
-            size: row.species === "BIRD" ? null : sizeFromWeight(row.weight),
-            microchip:
-              row.species === "BIRD" || rnd() < 0.5
-                ? null
-                : `9851120${String(randInt(10_000_000, 99_999_999))}`,
-            alerts: PET_ALERTS[row.name] ?? null,
-          },
-        });
-        allPetIds.push(created.id);
-        const list = petIdsByClient.get(clientId) ?? [];
-        list.push(created.id);
-        petIdsByClient.set(clientId, list);
-      }
-      counts.pets = PETS.length;
-
       const serviceIds: string[] = [];
       for (const row of SERVICES) {
         const created = await tx.service.create({
@@ -547,17 +450,7 @@ async function main() {
           role: "MEMBER",
         },
       });
-      const groomer = await tx.user.create({
-        data: {
-          companyId,
-          name: "Carla Tosadora",
-          email: "tosadora@mundopet.test",
-          passwordHash: memberPassword,
-          role: "MEMBER",
-        },
-      });
-      counts.users = 2;
-      const staffCycle = [groomer.id, member.id];
+      counts.users = 1;
 
       let openSession = await tx.cashSession.findFirst({
         where: { companyId, status: "OPEN" },
@@ -751,182 +644,57 @@ async function main() {
       }
       counts.sales = saleCount;
 
-      const appointmentSpecs: Array<{
-        day: number;
-        time: string;
-        clientIndex: number;
-        serviceIndex: number;
-        status:
-          | "COMPLETED"
-          | "SCHEDULED"
-          | "CONFIRMED"
-          | "CHECKED_IN"
-          | "IN_PROGRESS"
-          | "READY"
-          | "CANCELLED"
-          | "NO_SHOW";
-        notes?: string;
-        cancelReason?: string;
-        /** Atendimento de hoje já cobrado no PDV (Etapa 10). */
-        charged?: boolean;
-      }> = [
-        // Hoje — uma ficha em cada coluna do quadro de banho e tosa.
-        { day: 0, time: "08:30", clientIndex: 15, serviceIndex: 0, status: "COMPLETED", charged: true },
-        { day: 0, time: "09:30", clientIndex: 13, serviceIndex: 1, status: "READY" },
-        { day: 0, time: "10:00", clientIndex: 3, serviceIndex: 4, status: "IN_PROGRESS", notes: "Pelagem com nós no pescoço" },
-        { day: 0, time: "11:00", clientIndex: 19, serviceIndex: 0, status: "CHECKED_IN" },
-        { day: 0, time: "14:00", clientIndex: 21, serviceIndex: 3, status: "SCHEDULED" },
-        { day: -14, time: "09:00", clientIndex: 0, serviceIndex: 1, status: "COMPLETED" },
-        { day: -13, time: "10:30", clientIndex: 4, serviceIndex: 0, status: "COMPLETED", notes: "Tutor pediu tosa mais curta" },
-        { day: -12, time: "14:00", clientIndex: 7, serviceIndex: 4, status: "COMPLETED" },
-        { day: -10, time: "11:00", clientIndex: 11, serviceIndex: 3, status: "COMPLETED" },
-        { day: -8, time: "09:30", clientIndex: 14, serviceIndex: 0, status: "NO_SHOW" },
-        { day: -7, time: "15:00", clientIndex: 9, serviceIndex: 5, status: "CANCELLED", cancelReason: "Tutor adiado por viagem" },
-        { day: -5, time: "10:00", clientIndex: 19, serviceIndex: 6, status: "COMPLETED" },
-        { day: -4, time: "13:30", clientIndex: 2, serviceIndex: 1, status: "COMPLETED" },
-        { day: -2, time: "09:00", clientIndex: 5, serviceIndex: 2, status: "COMPLETED" },
-        { day: -1, time: "16:00", clientIndex: 8, serviceIndex: 0, status: "COMPLETED" },
-        { day: 0, time: "17:00", clientIndex: 12, serviceIndex: 1, status: "CONFIRMED", notes: "Chegar 10 min antes" },
-        { day: 1, time: "09:00", clientIndex: 1, serviceIndex: 0, status: "SCHEDULED" },
-        { day: 1, time: "11:00", clientIndex: 16, serviceIndex: 3, status: "SCHEDULED" },
-        { day: 2, time: "10:00", clientIndex: 20, serviceIndex: 7, status: "CONFIRMED", notes: "Hotel — retirada às 18h" },
-        { day: 3, time: "14:30", clientIndex: 3, serviceIndex: 1, status: "SCHEDULED" },
-        { day: 4, time: "09:30", clientIndex: 6, serviceIndex: 0, status: "SCHEDULED" },
-        { day: 5, time: "15:30", clientIndex: 23, serviceIndex: 4, status: "SCHEDULED" },
-        { day: 7, time: "10:30", clientIndex: 10, serviceIndex: 0, status: "SCHEDULED" },
-        { day: 9, time: "11:30", clientIndex: 22, serviceIndex: 5, status: "SCHEDULED" },
-        { day: 11, time: "09:00", clientIndex: 17, serviceIndex: 6, status: "SCHEDULED" },
+      // Banho e tosa cobrados no caixa: o atendimento fica no sistema de
+      // Banho e Tosa; aqui só entra a cobrança do serviço.
+      const serviceSales: Array<{ time: string; clientIndex: number; serviceIndex: number; method: "PIX" | "CARD" }> = [
+        { time: "08:30", clientIndex: 15, serviceIndex: 0, method: "PIX" },
+        { time: "10:40", clientIndex: 3, serviceIndex: 1, method: "CARD" },
       ];
-
-      let staffTurn = 0;
-      for (const spec of appointmentSpecs) {
-        const clientId = clientIds[spec.clientIndex];
-        const petsOfClient = petIdsByClient.get(clientId) ?? [];
+      for (const spec of serviceSales) {
         const service = SERVICES[spec.serviceIndex];
-        const start = at(spec.day, spec.time);
-        const end = new Date(start.getTime() + service.durationMinutes * 60_000);
-        const arrived = !["SCHEDULED", "CONFIRMED", "CANCELLED", "NO_SHOW"].includes(spec.status);
-        // Hotel fica sem profissional; os demais alternam entre a equipe.
-        const staffUserId =
-          spec.serviceIndex === 7 ? null : staffCycle[staffTurn++ % staffCycle.length];
-        const appointment = await tx.appointment.create({
+        const priceCents = Math.round(service.price * 100);
+        const paidAt = past(0, spec.time);
+        const sale = await tx.sale.create({
           data: {
             companyId,
-            clientId,
-            petId: petsOfClient.length > 0 ? petsOfClient[0] : null,
-            serviceId: serviceIds[spec.serviceIndex],
-            startAt: start,
-            endAt: end,
-            startLocal: wall(start),
-            durationMinutes: service.durationMinutes,
-            status: spec.status,
-            staffUserId,
-            notes: spec.notes ?? null,
-            cancelReason: spec.cancelReason ?? null,
-            cancelledAt: spec.cancelReason ? at(spec.day, spec.time) : null,
-            cancelledByUserId: spec.cancelReason ? admin.id : null,
-            checkedInAt: arrived ? start : null,
-            readyAt:
-              spec.status === "READY" || spec.status === "COMPLETED"
-                ? new Date(end.getTime() - 5 * 60_000)
-                : null,
-            createdByUserId: admin.id,
-          },
-        });
-
-        if (spec.charged) {
-          const priceCents = Math.round(service.price * 100);
-          const paidAt = new Date(end.getTime() + 10 * 60_000);
-          const sale = await tx.sale.create({
-            data: {
-              companyId,
-              receiptCode: receiptCode(usedReceipts),
-              clientId,
-              subtotal: money(priceCents),
-              discount: 0,
-              total: money(priceCents),
-              paymentMethod: "PIX",
-              createdByUserId: member.id,
-              cashSessionId: openSession.id,
-              createdAt: paidAt,
-              items: {
-                create: {
-                  kind: "SERVICE",
-                  serviceId: serviceIds[spec.serviceIndex],
-                  appointmentId: appointment.id,
-                  productName: service.name,
-                  unit: "UNIDADE",
-                  unitPrice: service.price,
-                  quantity: 1,
-                  subtotal: money(priceCents),
-                },
+            receiptCode: receiptCode(usedReceipts),
+            clientId: clientIds[spec.clientIndex],
+            subtotal: money(priceCents),
+            discount: 0,
+            total: money(priceCents),
+            paymentMethod: spec.method,
+            createdByUserId: member.id,
+            cashSessionId: openSession.id,
+            createdAt: paidAt,
+            items: {
+              create: {
+                kind: "SERVICE",
+                serviceId: serviceIds[spec.serviceIndex],
+                productName: service.name,
+                unit: "UNIDADE",
+                unitPrice: service.price,
+                quantity: 1,
+                subtotal: money(priceCents),
               },
             },
-          });
-          await tx.cashMovement.create({
-            data: {
-              companyId,
-              cashSessionId: openSession.id,
-              type: "IN",
-              origin: "SALE",
-              inCash: false,
-              amount: money(priceCents),
-              description: `Venda ${sale.receiptCode}`,
-              saleId: sale.id,
-              createdByUserId: member.id,
-              createdAt: paidAt,
-            },
-          });
-          counts.sales = (counts.sales ?? 0) + 1;
-        }
+          },
+        });
+        await tx.cashMovement.create({
+          data: {
+            companyId,
+            cashSessionId: openSession.id,
+            type: "IN",
+            origin: "SALE",
+            inCash: false,
+            amount: money(priceCents),
+            description: `Venda ${sale.receiptCode}`,
+            saleId: sale.id,
+            createdByUserId: member.id,
+            createdAt: paidAt,
+          },
+        });
+        counts.sales = (counts.sales ?? 0) + 1;
       }
-      counts.appointments = appointmentSpecs.length;
-
-      // Carteira de saúde (Etapa 10): vacina anual, antirrábica e antipulgas
-      // mensal — parte das doses já vencida e parte a vencer, para a tela
-      // "Vacinas e saúde" ter o que mostrar.
-      let healthCount = 0;
-      for (const [index, row] of PETS.entries()) {
-        if (row.species === "BIRD") continue;
-        const petId = allPetIds[index];
-        const vaccine = row.species === "DOG" ? "V10" : "V5 (quíntupla)";
-        // Espalha o vencimento entre -20 e +60 dias a partir de hoje.
-        const dueIn = ((index * 13) % 81) - 20;
-        const doses: Array<{
-          type: "VACCINE" | "ANTIPARASITIC" | "DEWORMER";
-          name: string;
-          appliedDay: number;
-          nextDay: number | null;
-        }> = [
-          { type: "VACCINE", name: vaccine, appliedDay: dueIn - 365, nextDay: dueIn },
-          { type: "VACCINE", name: "Antirrábica", appliedDay: dueIn - 340, nextDay: dueIn + 25 },
-        ];
-        if (row.species === "DOG") {
-          const flea = ((index * 7) % 40) - 10;
-          doses.push({ type: "ANTIPARASITIC", name: "Bravecto", appliedDay: flea - 90, nextDay: flea });
-        }
-        if (index % 3 === 0) {
-          doses.push({ type: "DEWORMER", name: "Drontal", appliedDay: -45, nextDay: null });
-        }
-        for (const dose of doses) {
-          if (dose.appliedDay > 0) continue;
-          await tx.petHealthRecord.create({
-            data: {
-              companyId,
-              petId,
-              type: dose.type,
-              name: dose.name,
-              appliedOn: wall(at(dose.appliedDay, "12:00")).slice(0, 10),
-              nextDueOn:
-                dose.nextDay === null ? null : wall(at(dose.nextDay, "12:00")).slice(0, 10),
-              notes: dose.type === "VACCINE" ? "Aplicada pela clínica parceira" : null,
-              createdByUserId: rnd() < 0.5 ? member.id : admin.id,
-            },
-          });
-          healthCount += 1;
-        }
-      }
-      counts.petHealthRecords = healthCount;
 
       const subSpecs: Array<{
         clientIndex: number;
@@ -1056,192 +824,6 @@ async function main() {
         counts.tenantSubscription = 1;
       }
 
-      const templateRows = [
-        {
-          name: "lembrete_de_consulta",
-          category: "UTILITY" as const,
-          approval: "APPROVED" as const,
-          body: "Olá {{1}}! Lembramos da consulta de {{2}} amanhã. Até lá! — Mundo Pet",
-        },
-        {
-          name: "promocao_banho",
-          category: "MARKETING" as const,
-          approval: "APPROVED" as const,
-          body: "Olá {{1}}! Essa semana banho completo com 15% de desconto. Responda SAIR para não receber mais promoções.",
-        },
-        {
-          name: "confirmacao_agendamento",
-          category: "UTILITY" as const,
-          approval: "PENDING_APPROVAL" as const,
-          body: "Olá {{1}}! Seu agendamento de {{2}} está confirmado. Responda SIM para confirmar presença.",
-        },
-        // Etapa 10 — templates no formato exigido por cada aviso automático.
-        {
-          name: "lembrete_agendamento",
-          category: "UTILITY" as const,
-          approval: "APPROVED" as const,
-          body: "Olá! Lembrete do Mundo Pet: {{1}} tem {{2}} marcado para {{3}}. Até lá!",
-        },
-        {
-          name: "pet_pronto_para_buscar",
-          category: "UTILITY" as const,
-          approval: "APPROVED" as const,
-          body: "Oba! {{1}} já está pronto ({{2}}) e esperando você aqui no Mundo Pet. 🐾",
-        },
-        {
-          name: "lembrete_vacina",
-          category: "UTILITY" as const,
-          approval: "APPROVED" as const,
-          body: "Olá! A {{2}} de {{1}} vence em {{3}}. Quer agendar a aplicação? — Mundo Pet",
-        },
-      ];
-      const templateIds: string[] = [];
-      for (const row of templateRows) {
-        const created = await tx.whatsAppTemplate.create({
-          data: {
-            companyId,
-            name: row.name,
-            nameKey: key(row.name),
-            category: row.category,
-            approval: row.approval,
-            body: row.body,
-            createdByUserId: admin.id,
-          },
-        });
-        templateIds.push(created.id);
-      }
-      counts.whatsAppTemplates = templateRows.length;
-
-      const consentClientIndexes = [0, 1, 2, 4, 5, 6, 7, 9, 12, 14, 16, 19, 21, 23];
-      const optedOut = new Set([9, 23]);
-      const consentIds = new Map<number, string>();
-      for (const clientIndex of consentClientIndexes) {
-        const created = await tx.whatsAppConsent.create({
-          data: {
-            companyId,
-            clientId: clientIds[clientIndex],
-            status: optedOut.has(clientIndex) ? "OPTED_OUT" : "OPTED_IN",
-            source: clientIndex % 3 === 0 ? "REPLY" : "MANUAL",
-            phone: CLIENTS[clientIndex].mobile,
-            notes: optedOut.has(clientIndex) ? "Saiu da lista pelo reply SAIR" : null,
-            updatedByUserId: admin.id,
-            changedAt: at(-20 + (clientIndex % 10), "10:00"),
-          },
-        });
-        consentIds.set(clientIndex, created.id);
-      }
-      counts.whatsAppConsents = consentClientIndexes.length;
-
-      type MessageSpec = {
-        clientIndex: number;
-        templateIndex: number;
-        day: number;
-        time: string;
-        status: "SENT" | "DELIVERED" | "READ" | "FAILED" | "CANCELLED" | "PENDING";
-        origin: "MANUAL" | "SERVICE_REMINDER";
-        failureReason?: string;
-        failureDetail?: string;
-      };
-      const messageSpecs: MessageSpec[] = [
-        { clientIndex: 0, templateIndex: 0, day: -2, time: "18:00", status: "READ", origin: "SERVICE_REMINDER" },
-        { clientIndex: 1, templateIndex: 0, day: -2, time: "18:00", status: "DELIVERED", origin: "SERVICE_REMINDER" },
-        { clientIndex: 4, templateIndex: 1, day: -5, time: "10:15", status: "READ", origin: "MANUAL" },
-        { clientIndex: 5, templateIndex: 1, day: -5, time: "10:15", status: "SENT", origin: "MANUAL" },
-        { clientIndex: 6, templateIndex: 1, day: -5, time: "10:15", status: "DELIVERED", origin: "MANUAL" },
-        { clientIndex: 2, templateIndex: 0, day: -1, time: "19:30", status: "FAILED", origin: "SERVICE_REMINDER", failureReason: "Número inválido", failureDetail: "WhatsApp retornou erro 410 (gone)" },
-        { clientIndex: 12, templateIndex: 0, day: -1, time: "19:30", status: "FAILED", origin: "SERVICE_REMINDER", failureReason: "Conta não está no WhatsApp", failureDetail: "WhatsApp retornou erro 404" },
-        { clientIndex: 16, templateIndex: 0, day: -3, time: "18:30", status: "CANCELLED", origin: "SERVICE_REMINDER" },
-        { clientIndex: 7, templateIndex: 1, day: -4, time: "11:00", status: "READ", origin: "MANUAL" },
-        { clientIndex: 19, templateIndex: 1, day: -4, time: "11:00", status: "DELIVERED", origin: "MANUAL" },
-        { clientIndex: 14, templateIndex: 0, day: -1, time: "19:30", status: "SENT", origin: "SERVICE_REMINDER" },
-        { clientIndex: 21, templateIndex: 0, day: 0, time: "18:00", status: "PENDING", origin: "SERVICE_REMINDER" },
-      ];
-
-      let messageCount = 0;
-      for (const spec of messageSpecs) {
-        const client = CLIENTS[spec.clientIndex];
-        const template = templateRows[spec.templateIndex];
-        const createdAt = at(spec.day, spec.time);
-        const attempts = spec.status === "FAILED" ? 2 : spec.status === "PENDING" ? 0 : 1;
-        const created = await tx.whatsAppMessage.create({
-          data: {
-            companyId,
-            clientId: clientIds[spec.clientIndex],
-            templateId: templateIds[spec.templateIndex],
-            consentId: consentIds.get(spec.clientIndex) ?? null,
-            toPhone: `+55${phoneDigits(client.mobile)}`,
-            templateNameSnapshot: template.name,
-            templateLanguageSnapshot: "pt_BR",
-            templateBodySnapshot: template.body,
-            status: spec.status,
-            origin: spec.origin,
-            attempts,
-            nextAttemptAt: spec.status === "PENDING" ? at(1, "18:00") : null,
-            lastAttemptAt: attempts > 0 ? createdAt : null,
-            failureReason: spec.failureReason ?? null,
-            failureDetail: spec.failureDetail ?? null,
-            cancelReason: spec.status === "CANCELLED" ? "Agendamento remarcado" : null,
-            cancelledByUserId: spec.status === "CANCELLED" ? admin.id : null,
-            createdByUserId: spec.origin === "SERVICE_REMINDER" ? null : admin.id,
-            createdAt,
-          },
-        });
-        messageCount += 1;
-
-        if (spec.status === "FAILED") {
-          await tx.whatsAppMessageAttempt.create({
-            data: {
-              messageId: created.id,
-              attemptNumber: 1,
-              outcome: "TRANSIENT_ERROR",
-              errorCode: "500",
-              errorMessage: "Erro temporário do provedor",
-              httpStatus: 500,
-              startedAt: createdAt,
-              finishedAt: new Date(createdAt.getTime() + 2_000),
-            },
-          });
-          await tx.whatsAppMessageAttempt.create({
-            data: {
-              messageId: created.id,
-              attemptNumber: 2,
-              outcome: "PERMANENT_ERROR",
-              errorCode: spec.failureReason === "Número inválido" ? "410" : "404",
-              errorMessage: spec.failureDetail ?? null,
-              httpStatus: 404,
-              startedAt: new Date(createdAt.getTime() + 60_000),
-              finishedAt: new Date(createdAt.getTime() + 62_000),
-            },
-          });
-        }
-      }
-      counts.whatsAppMessages = messageCount;
-
-      await tx.whatsAppConfig.upsert({
-        where: { companyId },
-        update: {
-          reminderTemplateId: templateIds[3],
-          reminderLeadMinutes: 1440,
-          readyTemplateId: templateIds[4],
-          healthReminderTemplateId: templateIds[5],
-          healthReminderLeadDays: 3,
-        },
-        create: {
-          companyId,
-          status: "ACTIVE",
-          phoneNumberId: "102938475610293",
-          wabaId: "998877665544332211",
-          displayName: "Mundo Pet",
-          reminderTemplateId: templateIds[3],
-          reminderLeadMinutes: 1440,
-          readyTemplateId: templateIds[4],
-          healthReminderTemplateId: templateIds[5],
-          healthReminderLeadDays: 3,
-          lastHealthAt: new Date(),
-        },
-      });
-      counts.whatsAppConfig = 1;
-
       return counts;
     },
     { timeout: 180_000, maxWait: 10_000 },
@@ -1255,7 +837,6 @@ async function main() {
   console.log("Contas de demonstração:");
   console.log(`  Admin:   ${admin.email} (senha: a já usada)`);
   console.log("  Membro:  atendente@mundopet.test / SenhaForte123!");
-  console.log("  Tosadora: tosadora@mundopet.test / SenhaForte123!");
 }
 
 main()

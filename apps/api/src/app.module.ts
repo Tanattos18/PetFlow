@@ -11,13 +11,9 @@ import { StockModule } from "./stock/stock.module";
 import { SalesModule } from "./sales/sales.module";
 import { CashModule } from "./cash/cash.module";
 import { ClientsModule } from "./clients/clients.module";
-import { PetsModule } from "./pets/pets.module";
-import { PetHealthModule } from "./pet-health/pet-health.module";
 import { ServicesModule } from "./services/services.module";
-import { AppointmentsModule } from "./appointments/appointments.module";
 import { SubscriptionsModule } from "./subscriptions/subscriptions.module";
 import { BillingModule } from "./billing/billing.module";
-import { WhatsAppModule } from "./whatsapp/whatsapp.module";
 import { ReportsModule } from "./reports/reports.module";
 import { AuthGuard } from "./common/guards/auth.guard";
 
@@ -33,13 +29,9 @@ import { AuthGuard } from "./common/guards/auth.guard";
     SalesModule,
     CashModule,
     ClientsModule,
-    PetsModule,
-    PetHealthModule,
     ServicesModule,
-    AppointmentsModule,
     SubscriptionsModule,
     BillingModule,
-    WhatsAppModule,
     ReportsModule,
   ],
   controllers: [HealthController],

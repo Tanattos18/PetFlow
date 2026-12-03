@@ -1,10 +1,10 @@
 @echo off
 setlocal
 rem ============================================================
-rem  PetFlow - inicia API, worker do WhatsApp e painel web e
+rem  PetFlow Loja - inicia a API e o painel web e
 rem  abre o navegador JA LOGADO (com DEMO_AUTOLOGIN_ENABLED=true
 rem  no .env) ou na tela de login.
-rem  Para fechar tudo: parar-petflow.bat (ou feche as 3 janelas)
+rem  Para fechar tudo: parar-petflow.bat (ou feche as 2 janelas)
 rem ============================================================
 cd /d "%~dp0"
 title PetFlow - inicializacao
@@ -45,9 +45,8 @@ if errorlevel 1 (
   goto :falha
 )
 
-echo Iniciando os servicos em 3 janelas...
+echo Iniciando os servicos em 2 janelas...
 start "PetFlow - API (porta 3001)" cmd /k npm run dev:api
-start "PetFlow - Worker do WhatsApp" cmd /k npm run dev:worker
 start "PetFlow - Painel (porta 3000)" cmd /k npm run dev:web
 
 echo Aguardando o sistema ficar pronto ^(ate 3 minutos^)...

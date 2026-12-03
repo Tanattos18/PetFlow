@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "PetFlow",
+  title: "PetFlow Loja",
   description: "SaaS de gestão para pet shops",
 };
 
@@ -17,8 +17,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 🐾
               </span>
               <div>
-                <h1 className="text-lg font-semibold text-teal-800">PetFlow</h1>
-                <p className="text-xs text-slate-500">Gestão para pet shops</p>
+                <h1 className="text-lg font-semibold text-teal-800">PetFlow Loja</h1>
+                <p className="text-xs text-slate-500">Loja, estoque e caixa</p>
               </div>
             </div>
           </div>

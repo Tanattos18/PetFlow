@@ -21,27 +21,16 @@ export async function createTestApp(): Promise<{
 }
 
 export async function resetDatabase(prisma: PrismaService): Promise<void> {
-  await prisma.whatsAppWebhookEvent.deleteMany();
-  await prisma.whatsAppMessageAttempt.deleteMany();
-  await prisma.whatsAppMessage.deleteMany();
-  await prisma.whatsAppConsent.deleteMany();
-  // config referencia template via reminderTemplateId (FK) — apagar antes
-  await prisma.whatsAppConfig.deleteMany();
-  await prisma.whatsAppTemplate.deleteMany();
   await prisma.cashMovement.deleteMany();
   await prisma.saleItem.deleteMany();
-  await prisma.petHealthRecord.deleteMany();
   await prisma.sale.deleteMany();
   await prisma.cashSession.deleteMany();
   await prisma.stockMovement.deleteMany();
   await prisma.product.deleteMany();
-  // appointment referencia pet/client/service e users (FK Restrict)
-  await prisma.appointment.deleteMany();
   // subscription referencia client/plan/users; cashMovement referencia subscription (SetNull)
   await prisma.subscription.deleteMany();
   await prisma.tenantSubscription.deleteMany();
   await prisma.subscriptionPlan.deleteMany();
-  await prisma.pet.deleteMany();
   await prisma.client.deleteMany();
   await prisma.service.deleteMany();
   await prisma.category.deleteMany();

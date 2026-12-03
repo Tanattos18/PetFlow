@@ -7,19 +7,15 @@ import {
   cashMovementOriginLabels,
   cashMovementTypeLabels,
   paymentMethodLabels,
-  petSpeciesLabels,
   productUnitLabels,
   saleStatusLabels,
   stockMovementTypeLabels,
-  whatsappMessageStatusLabels,
   type CashReportQuery,
   type ClientsReportQuery,
-  type DashboardSummaryQuery,
   type OverviewQuery,
   type SalesReportQuery,
   type StockAlertsReportQuery,
   type StockMovementsReportQuery,
-  type WhatsAppReportQuery,
 } from "@petflow/shared";
 import { PrismaService } from "../prisma/prisma.module";
 import type { AuthContext } from "../common/decorators/auth.decorator";
@@ -28,26 +24,6 @@ import { CSV_ROW_LIMIT, buildCsv, csvFilename } from "../common/utils/csv";
 export interface CsvResult {
   csv: string;
   filename: string;
-}
-
-async function appointmentStatusCounts(
-  prisma: PrismaService,
-  companyId: string,
-  range: { gte: Date; lte: Date },
-) {
-  const groups = await prisma.appointment.groupBy({
-    by: ["status"],
-    where: { companyId, startAt: range },
-    _count: { _all: true },
-  });
-  const counts = new Map(groups.map((row) => [row.status, row._count._all]));
-  return {
-    scheduled: counts.get("SCHEDULED") ?? 0,
-    confirmed: counts.get("CONFIRMED") ?? 0,
-    completed: counts.get("COMPLETED") ?? 0,
-    cancelled: counts.get("CANCELLED") ?? 0,
-    noShow: counts.get("NO_SHOW") ?? 0,
-  };
 }
 
 interface ResolvedPeriod {
@@ -228,151 +204,6 @@ export class ReportsService {
         seller: sale.createdBy.name,
         itemsCount: sale._count.items,
       })),
-    };
-  }
-
-  async summary(auth: AuthContext, query: DashboardSummaryQuery) {
-    const period = resolvePeriod(query);
-    const companyId = auth.companyId;
-    const range = { gte: period.start, lte: period.end };
-
-    const [
-      completed,
-      cancelled,
-      byDay,
-      byPayment,
-      openSession,
-      cashGroups,
-      stockCounts,
-      newClients,
-      newPets,
-      waGroups,
-      apptCounts,
-    ] = await Promise.all([
-      this.prisma.sale.aggregate({
-        where: { companyId, status: "COMPLETED", createdAt: range },
-        _count: { _all: true },
-        _sum: { subtotal: true, discount: true, total: true },
-      }),
-      this.prisma.sale.aggregate({
-        where: { companyId, status: "CANCELLED", createdAt: range },
-        _count: { _all: true },
-        _sum: { total: true },
-      }),
-      this.prisma.$queryRaw<Array<{ day: string; count: bigint; net: unknown }>>`
-        SELECT to_char("createdAt", 'YYYY-MM-DD') AS day,
-               COUNT(*) AS count,
-               COALESCE(SUM("total"), 0) AS net
-        FROM "Sale"
-        WHERE "companyId" = ${companyId}
-          AND "status" = 'COMPLETED'
-          AND "createdAt" >= ${period.start}
-          AND "createdAt" <= ${period.end}
-        GROUP BY day
-        ORDER BY day`,
-      this.prisma.sale.groupBy({
-        by: ["paymentMethod"],
-        where: { companyId, status: "COMPLETED", createdAt: range },
-        _count: { _all: true },
-        _sum: { total: true },
-      }),
-      this.prisma.cashSession.findFirst({
-        where: { companyId, status: "OPEN" },
-        select: { id: true, openedAt: true, initialAmount: true },
-      }),
-      this.prisma.cashMovement.groupBy({
-        by: ["type", "inCash"],
-        where: { companyId, createdAt: range },
-        _count: { _all: true },
-        _sum: { amount: true },
-      }),
-      this.prisma.$queryRaw<Array<{ out_count: bigint; low_count: bigint }>>`
-        SELECT COUNT(*) FILTER (WHERE "stockQuantity" = 0) AS out_count,
-               COUNT(*) FILTER (WHERE "minimumStock" > 0
-                                 AND "stockQuantity" <= "minimumStock"
-                                 AND "stockQuantity" > 0) AS low_count
-        FROM "Product"
-        WHERE "companyId" = ${companyId}
-          AND "status" = 'ACTIVE'`,
-      this.prisma.client.count({ where: { companyId, createdAt: range } }),
-      this.prisma.pet.count({ where: { companyId, createdAt: range } }),
-      this.prisma.whatsAppMessage.groupBy({
-        by: ["status"],
-        where: { companyId, createdAt: range },
-        _count: { _all: true },
-      }),
-      appointmentStatusCounts(this.prisma, companyId, range),
-    ]);
-
-    const net = completed._sum.total ?? new Prisma.Decimal(0);
-    const completedCount = completed._count._all;
-
-    const sumCash = (type: "IN" | "OUT", inCash?: boolean) => {
-      const rows = cashGroups.filter(
-        (row) => row.type === type && (inCash === undefined || row.inCash === inCash),
-      );
-      return rows.reduce(
-        (acc, row) => acc.plus(row._sum.amount ?? new Prisma.Decimal(0)),
-        new Prisma.Decimal(0),
-      );
-    };
-
-    const openSessionJson = openSession ? await this.openSessionBalance(openSession) : null;
-
-    const waCounts = new Map(waGroups.map((row) => [row.status, row._count._all]));
-    const waTotal = waGroups.reduce((acc, row) => acc + row._count._all, 0);
-
-    return {
-      period: periodJson(period),
-      generatedAt: new Date().toISOString(),
-      sales: {
-        completedCount,
-        gross: money(completed._sum.subtotal),
-        discounts: money(completed._sum.discount),
-        net: money(net),
-        cancelledCount: cancelled._count._all,
-        cancelledTotal: money(cancelled._sum.total),
-        ticketAverage: completedCount > 0 ? net.div(completedCount).toFixed(2) : null,
-      },
-      salesByDay: byDay.map((row) => ({
-        day: row.day,
-        count: Number(row.count),
-        net: decimalString(row.net),
-      })),
-      salesByPaymentMethod: byPayment
-        .map((row) => ({
-          paymentMethod: row.paymentMethod,
-          label: paymentMethodLabels[row.paymentMethod],
-          count: row._count._all,
-          net: money(row._sum.total),
-        }))
-        .sort((a, b) => new Prisma.Decimal(b.net).cmp(new Prisma.Decimal(a.net))),
-      cash: {
-        openSession: openSessionJson,
-        entriesInCash: money(sumCash("IN", true)),
-        exitsInCash: money(sumCash("OUT", true)),
-        entriesTotal: money(sumCash("IN")),
-        exitsTotal: money(sumCash("OUT")),
-      },
-      stock: {
-        outOfStockCount: Number(stockCounts[0]?.out_count ?? 0),
-        lowStockCount: Number(stockCounts[0]?.low_count ?? 0),
-      },
-      clients: { newClients, newPets },
-      services: apptCounts,
-      whatsapp: {
-        total: waTotal,
-        pending: (waCounts.get("PENDING") ?? 0) + (waCounts.get("PROCESSING") ?? 0),
-        accepted: waCounts.get("ACCEPTED") ?? 0,
-        sent: waCounts.get("SENT") ?? 0,
-        delivered: waCounts.get("DELIVERED") ?? 0,
-        read: waCounts.get("READ") ?? 0,
-        failed: waCounts.get("FAILED") ?? 0,
-        cancelled: waCounts.get("CANCELLED") ?? 0,
-      },
-      modules: {
-        servicesRealized: { available: true, reason: null },
-      },
     };
   }
 
@@ -778,87 +609,12 @@ export class ReportsService {
     const companyId = auth.companyId;
     const range = { gte: period.start, lte: period.end };
 
-    const [newClients, newPets, bySpecies, apptCounts] = await Promise.all([
-      this.prisma.client.count({ where: { companyId, createdAt: range } }),
-      this.prisma.pet.count({ where: { companyId, createdAt: range } }),
-      this.prisma.pet.groupBy({
-        by: ["species"],
-        where: { companyId, createdAt: range },
-        _count: { _all: true },
-      }),
-      appointmentStatusCounts(this.prisma, companyId, range),
-    ]);
+    const newClients = await this.prisma.client.count({ where: { companyId, createdAt: range } });
 
     return {
       period: periodJson(period),
       generatedAt: new Date().toISOString(),
       newClients,
-      newPets,
-      petsBySpecies: bySpecies
-        .map((row) => ({
-          species: row.species,
-          label: petSpeciesLabels[row.species],
-          count: row._count._all,
-        }))
-        .sort((a, b) => b.count - a.count),
-      services: apptCounts,
-    };
-  }
-
-  async whatsapp(auth: AuthContext, query: WhatsAppReportQuery) {
-    const period = resolvePeriod(query);
-    const companyId = auth.companyId;
-    const range = { gte: period.start, lte: period.end };
-
-    const [groups, failedReasons] = await Promise.all([
-      this.prisma.whatsAppMessage.groupBy({
-        by: ["status"],
-        where: { companyId, createdAt: range },
-        _count: { _all: true },
-      }),
-      this.prisma.whatsAppMessage.groupBy({
-        by: ["failureReason"],
-        where: { companyId, createdAt: range, status: "FAILED" },
-        _count: { _all: true },
-      }),
-    ]);
-
-    const counts = new Map(groups.map((row) => [row.status, row._count._all]));
-    const total = groups.reduce((acc, row) => acc + row._count._all, 0);
-
-    const byStatus = (
-      Object.keys(whatsappMessageStatusLabels) as Array<
-        keyof typeof whatsappMessageStatusLabels
-      >
-    ).map((status) => ({
-      status,
-      label: whatsappMessageStatusLabels[status],
-      count: counts.get(status) ?? 0,
-    }));
-
-    return {
-      period: periodJson(period),
-      generatedAt: new Date().toISOString(),
-      total,
-      byStatus,
-      states: {
-        pending: (counts.get("PENDING") ?? 0) + (counts.get("PROCESSING") ?? 0),
-        accepted: counts.get("ACCEPTED") ?? 0,
-        sent: counts.get("SENT") ?? 0,
-        delivered: counts.get("DELIVERED") ?? 0,
-        read: counts.get("READ") ?? 0,
-        failed: counts.get("FAILED") ?? 0,
-        cancelled: counts.get("CANCELLED") ?? 0,
-      },
-      failed: {
-        count: failedReasons.reduce((acc, row) => acc + row._count._all, 0),
-        byReason: failedReasons
-          .map((row) => ({
-            reason: row.failureReason ?? "Não informado",
-            count: row._count._all,
-          }))
-          .sort((a, b) => b.count - a.count),
-      },
     };
   }
 }

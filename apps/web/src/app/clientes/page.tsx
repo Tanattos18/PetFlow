@@ -182,12 +182,6 @@ export default function ClientesPage() {
         </div>
         <div className="flex gap-2">
           <Link
-            href="/pets"
-            className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
-          >
-            Pets
-          </Link>
-          <Link
             href="/servicos"
             className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
           >
@@ -427,7 +421,6 @@ export default function ClientesPage() {
               <th className="px-4 py-3">Nome</th>
               <th className="px-4 py-3">Contato</th>
               <th className="px-4 py-3">Cidade</th>
-              <th className="px-4 py-3">Pets</th>
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3">Ações</th>
             </tr>
@@ -443,7 +436,6 @@ export default function ClientesPage() {
                 <td className="px-4 py-3 text-slate-600">
                   {[client.city, client.state].filter(Boolean).join("/") || "—"}
                 </td>
-                <td className="px-4 py-3 text-slate-600">{client._count?.pets ?? 0}</td>
                 <td className="px-4 py-3">
                   <span
                     className={
@@ -490,7 +482,7 @@ export default function ClientesPage() {
             ))}
             {clients.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-6 text-center text-slate-400">
+                <td colSpan={5} className="px-4 py-6 text-center text-slate-400">
                   Nenhum cliente encontrado.
                 </td>
               </tr>

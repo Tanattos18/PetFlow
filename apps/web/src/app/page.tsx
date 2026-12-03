@@ -7,86 +7,43 @@ import { api } from "../lib/api";
 import { fetchSession, type Session } from "../lib/session";
 import { AdminPanel } from "../components/AdminPanel";
 
-const plannedModules = [
+/** Módulos da loja, agrupados por área (só a administradora vê). */
+const moduleGroups = [
   {
-    name: "Frente de caixa",
-    description: "Venda pelo leitor de código de barras, em tela cheia, com troco e atalhos",
-    href: "/frente-de-caixa",
+    title: "Vendas e caixa",
+    modules: [
+      { name: "Frente de caixa", description: "Venda pelo leitor ou pelo nome, serviços, Pix e troco", href: "/frente-de-caixa" },
+      { name: "Vendas", description: "Histórico, comprovantes e cancelamentos", href: "/vendas" },
+      { name: "Caixa", description: "Abrir e fechar o caixa, sangria e suprimento", href: "/caixa" },
+      { name: "Financeiro", description: "Entradas e saídas do período", href: "/financeiro" },
+    ],
   },
   {
-    name: "Entrada de estoque",
-    description: "Dê entrada na nota passando os produtos no leitor",
-    href: "/estoque/entrada",
+    title: "Estoque",
+    modules: [
+      { name: "Produtos", description: "Cadastro, preços e saldo", href: "/produtos" },
+      { name: "Entrada de estoque", description: "Nota inteira pelo leitor", href: "/estoque/entrada" },
+      { name: "Etiquetas", description: "Código de barras para imprimir", href: "/etiquetas" },
+      { name: "Categorias", description: "Grupos de produtos", href: "/categorias" },
+      { name: "Fornecedores", description: "Quem vende para a loja", href: "/fornecedores" },
+    ],
   },
   {
-    name: "Etiquetas",
-    description: "Imprima códigos de barras para produtos sem código e prateleiras",
-    href: "/etiquetas",
+    title: "Clientes e serviços",
+    modules: [
+      { name: "Clientes", description: "Cadastro e histórico de compras", href: "/clientes" },
+      { name: "Serviços", description: "Banho, tosa e preços cobrados no caixa", href: "/servicos" },
+      { name: "Planos", description: "Pacotes recorrentes vendidos aos clientes", href: "/planos" },
+      { name: "Assinaturas", description: "Clientes com plano ativo", href: "/assinaturas" },
+    ],
   },
   {
-    name: "Produtos e estoque",
-    description: "Catálogo, categorias, fornecedores e movimentações",
-    href: "/produtos",
-  },
-  {
-    name: "Vendas e PDV",
-    description: "Frente de caixa, comprovantes e histórico de vendas",
-    href: "/pdv",
-  },
-  {
-    name: "Caixa e financeiro",
-    description: "Sessões de caixa, movimentações e conciliação",
-    href: "/caixa",
-  },
-  {
-    name: "Clientes e animais",
-    description: "Cadastro de tutores, pets e fichas",
-    href: "/clientes",
-  },
-  {
-    name: "Serviços",
-    description: "Catálogo de serviços, preços e durações",
-    href: "/servicos",
-  },
-  {
-    name: "Automação WhatsApp",
-    description: "Integração com a Cloud API, templates, consentimento e envios",
-    href: "/whatsapp",
-  },
-  {
-    name: "Dashboard",
-    description: "Indicadores de vendas, caixa, estoque e clientes",
-    href: "/dashboard",
-  },
-  {
-    name: "Relatórios",
-    description: "Vendas, estoque, caixa, clientes e WhatsApp por período",
-    href: "/relatorios",
-  },
-  {
-    name: "Agendamentos",
-    description: "Agenda diária de banho e tosa com lembretes no WhatsApp",
-    href: "/agenda",
-  },
-  {
-    name: "Quadro do dia",
-    description: "Chegou, em atendimento, pronto para buscar — e cobrança no PDV",
-    href: "/agenda/quadro",
-  },
-  {
-    name: "Vacinas e saúde",
-    description: "Carteira de saúde dos pets e doses atrasadas ou a vencer",
-    href: "/saude",
-  },
-  {
-    name: "Assinaturas",
-    description: "Planos recorrentes e assinaturas de clientes",
-    href: "/assinaturas",
-  },
-  {
-    name: "Faturamento",
-    description: "Assinatura da empresa no PetFlow (billing do SaaS)",
-    href: "/faturamento",
+    title: "Gestão",
+    modules: [
+      { name: "Relatórios", description: "Vendas, estoque, caixa e clientes por período", href: "/relatorios" },
+      { name: "Usuários", description: "Quem acessa o sistema", href: "/usuarios" },
+      { name: "Faturamento", description: "Assinatura da loja no PetFlow", href: "/faturamento" },
+    ],
   },
 ];
 
@@ -158,31 +115,36 @@ export default function HomePage() {
 
       {isAdmin && <AdminPanel />}
 
-      <details open={!isAdmin} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <summary className="cursor-pointer text-sm font-semibold uppercase tracking-wide text-slate-500">
-          Todos os módulos
-        </summary>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {plannedModules.map((module) => (
-            <Link
-              key={module.name}
-              href={module.href}
-              className="block rounded-lg border border-slate-200 p-4 hover:border-teal-400 hover:shadow-md"
-            >
-              <h4 className="font-medium text-slate-800">{module.name}</h4>
-              <p className="text-sm text-slate-500">{module.description}</p>
-            </Link>
-          ))}
-        </div>
-        <button
-          type="button"
-          onClick={handleLogout}
-          disabled={loggingOut}
-          className="mt-4 text-sm text-slate-500 hover:underline disabled:opacity-60"
-        >
-          {loggingOut ? "Saindo..." : "Sair"}
-        </button>
-      </details>
+      {isAdmin && (
+        <section className="space-y-4">
+          <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Módulos</h3>
+          <div className="grid gap-4 md:grid-cols-2">
+            {moduleGroups.map((group) => (
+              <div key={group.title} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                <h4 className="mb-2 font-semibold text-slate-800">{group.title}</h4>
+                <ul className="divide-y divide-slate-100">
+                  {group.modules.map((module) => (
+                    <li key={module.href}>
+                      <Link href={module.href} className="flex items-baseline justify-between gap-3 py-2 hover:text-teal-700">
+                        <span className="font-medium text-slate-800">{module.name}</span>
+                        <span className="text-right text-xs text-slate-500">{module.description}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            disabled={loggingOut}
+            className="text-sm text-slate-500 hover:underline disabled:opacity-60"
+          >
+            {loggingOut ? "Saindo..." : "Sair"}
+          </button>
+        </section>
+      )}
     </div>
   );
 }

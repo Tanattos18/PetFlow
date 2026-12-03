@@ -1,5 +1,5 @@
 @echo off
-rem Encerra o PetFlow iniciado pelo iniciar-petflow.bat (API, worker e painel).
+rem Encerra o PetFlow iniciado pelo iniciar-petflow.bat (API e painel).
 rem Procura os processos do Node desta pasta e as janelas "npm run dev:..."
 rem (funciona no Prompt de Comando e no Windows Terminal).
 cd /d "%~dp0"
@@ -8,7 +8,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$pasta = (Get-Location).Path;" ^
   "$alvos = Get-CimInstance Win32_Process | Where-Object {" ^
   "  ($_.Name -eq 'node.exe' -and $_.CommandLine -and $_.CommandLine.Contains($pasta)) -or" ^
-  "  ($_.Name -eq 'cmd.exe' -and $_.CommandLine -match 'npm run dev:(api|web|worker)')" ^
+  "  ($_.Name -eq 'cmd.exe' -and $_.CommandLine -match 'npm run dev:(api|web)')" ^
   "};" ^
   "foreach ($p in $alvos) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue };" ^
   "Start-Sleep -Seconds 2;" ^

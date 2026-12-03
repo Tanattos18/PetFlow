@@ -1,18 +1,18 @@
-# PetFlow
+# PetFlow Loja
 
-**SaaS de gestão para pet shops de pequeno porte.**
-Cadastros de clientes e animais, catálogo de serviços, produtos e estoque,
-vendas e ponto de venda, caixa e financeiro, agendamentos e assinaturas
-recorrentes, quadro de banho e tosa e carteira de saúde dos pets — com
-permissões por perfil, isolamento total entre empresas e trilha de auditoria
-em cada operação.
+**Sistema da loja do pet shop, instalado no notebook do caixa.**
+Produtos e estoque (com leitor de código de barras e etiquetas), frente de
+caixa (leitor, busca pelo nome, serviços, Pix com QR e troco), caixa e
+financeiro, vendas, clientes, cobrança de banho e tosa, planos e
+assinaturas, relatórios e o painel da dona.
 
-> **Status:** 10 etapas concluídas (mais a fundação técnica do projeto).
-> Etapas 1–9 entregues em 10/10/2026; Etapa 10 (atendimento e saúde) em
-> 27/11/2026.
-> Roadmap do produto completo; próximos passos em
-> [`docs/operations/PROJECT_STATUS.md`](docs/operations/PROJECT_STATUS.md)
-> (pendências: CI/deploy, enforcement de billing, gateway etc.).
+> **O PetFlow agora são 2 sistemas.** Agenda, pets, carteira de saúde e
+> WhatsApp saíram daqui e vão para o sistema **PetFlow Banho e Tosa**
+> (celular). Preços e cobranças continuam nesta Loja. Detalhes, fronteira e
+> onde está o código antigo: [`docs/architecture/SISTEMAS.md`](docs/architecture/SISTEMAS.md).
+>
+> As seções "Etapa 6", "Etapa 8" e "Etapa 10" abaixo são histórico: esses
+> módulos estão na tag `v1-completo-antes-da-separacao`.
 
 ---
 
@@ -328,13 +328,14 @@ npm run bootstrap:admin
 Comando idempotente: cria empresa e administrador apenas se ainda não
 existirem.
 
-### 6. Executar (três terminais)
+### 6. Executar (dois terminais, ou `iniciar-petflow.bat`)
 
 ```bash
-npm run dev:api        # API  → http://localhost:3001/health
+npm run dev:api        # API  → http://127.0.0.1:3001/health
 npm run dev:web        # Web  → http://localhost:3000
-npm run dev:worker     # worker de tarefas
 ```
+
+Os dois só aceitam acessos do próprio notebook (`127.0.0.1`).
 
 Acesse `http://localhost:3000` e entre com o e-mail/senha do administrador.
 

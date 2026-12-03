@@ -14,7 +14,6 @@ let adminACookie: string;
 let memberACookie: string;
 let adminBCookie: string;
 
-let companyBId: string;
 let adminAId: string;
 let openSessionAId: string;
 
@@ -70,7 +69,6 @@ beforeAll(async () => {
 
   const companyA = await createCompany("relatorios-a");
   const companyB = await createCompany("relatorios-b");
-  companyBId = companyB.id;
 
   const adminA = await createUser({
     companyId: companyA.id,
@@ -173,59 +171,12 @@ beforeAll(async () => {
       createdAt: at(yesterday, "10:00:00.000"),
     },
   });
-  const clientB = await prisma.client.create({
+  await prisma.client.create({
     data: {
       companyId: companyB.id,
       name: "Cliente Relatorios B",
       nameKey: "cliente relatorios b",
       createdAt: at(today, "10:00:00.000"),
-    },
-  });
-
-  // --- Pets (empresa A: 2 DOG + 1 CAT hoje, 1 DOG ontem; B: 1 hoje) ---
-  await prisma.pet.create({
-    data: {
-      companyId: companyA.id,
-      clientId: hackClient.id,
-      name: "Rex",
-      species: "DOG",
-      createdAt: at(today, "10:30:00.000"),
-    },
-  });
-  await prisma.pet.create({
-    data: {
-      companyId: companyA.id,
-      clientId: hackClient.id,
-      name: "Bolt",
-      species: "DOG",
-      createdAt: at(today, "12:00:00.000"),
-    },
-  });
-  await prisma.pet.create({
-    data: {
-      companyId: companyA.id,
-      clientId: hackClient.id,
-      name: "Mimi",
-      species: "CAT",
-      createdAt: at(today, "13:00:00.000"),
-    },
-  });
-  await prisma.pet.create({
-    data: {
-      companyId: companyA.id,
-      clientId: hackClient.id,
-      name: "Toto",
-      species: "DOG",
-      createdAt: at(yesterday, "09:00:00.000"),
-    },
-  });
-  await prisma.pet.create({
-    data: {
-      companyId: companyB.id,
-      clientId: clientB.id,
-      name: "Pet B",
-      species: "CAT",
-      createdAt: at(today, "10:30:00.000"),
     },
   });
 
@@ -466,289 +417,10 @@ beforeAll(async () => {
     },
   });
 
-  // --- WhatsApp ---
-  await prisma.whatsAppMessage.create({
-    data: {
-      companyId: companyA.id,
-      toPhone: "5511999990001",
-      templateNameSnapshot: "ola",
-      templateLanguageSnapshot: "pt_BR",
-      templateBodySnapshot: "Ola {{1}}",
-      status: "DELIVERED",
-      createdAt: at(today, "10:00:00.000"),
-    },
-  });
-  await prisma.whatsAppMessage.create({
-    data: {
-      companyId: companyA.id,
-      toPhone: "5511999990002",
-      templateNameSnapshot: "ola",
-      templateLanguageSnapshot: "pt_BR",
-      templateBodySnapshot: "Ola {{1}}",
-      status: "ACCEPTED",
-      createdAt: at(today, "10:05:00.000"),
-    },
-  });
-  await prisma.whatsAppMessage.create({
-    data: {
-      companyId: companyA.id,
-      toPhone: "5511999990003",
-      templateNameSnapshot: "ola",
-      templateLanguageSnapshot: "pt_BR",
-      templateBodySnapshot: "Ola {{1}}",
-      status: "FAILED",
-      failureReason: "Recipient not in allowlist",
-      createdAt: at(today, "10:10:00.000"),
-    },
-  });
-  await prisma.whatsAppMessage.create({
-    data: {
-      companyId: companyA.id,
-      toPhone: "5511999990004",
-      templateNameSnapshot: "ola",
-      templateLanguageSnapshot: "pt_BR",
-      templateBodySnapshot: "Ola {{1}}",
-      status: "PENDING",
-      createdAt: at(today, "10:15:00.000"),
-    },
-  });
-  await prisma.whatsAppMessage.create({
-    data: {
-      companyId: companyA.id,
-      toPhone: "5511999990005",
-      templateNameSnapshot: "ola",
-      templateLanguageSnapshot: "pt_BR",
-      templateBodySnapshot: "Ola {{1}}",
-      status: "DELIVERED",
-      createdAt: at(yesterday, "10:00:00.000"),
-    },
-  });
 });
 
 afterAll(async () => {
   await app?.close();
-});
-
-describe("GET /api/reports/summary", () => {
-  it("exige sessão autenticada", async () => {
-    const response = await request(app.getHttpServer()).get("/api/reports/summary");
-    expect(response.status).toBe(401);
-  });
-
-  it("padrão de 30 dias agrega vendas de hoje e ontem com período UTC", async () => {
-    const response = await get("/api/reports/summary", adminACookie);
-    expect(response.status).toBe(200);
-    const body = response.body;
-    expect(body.period.timezone).toBe("UTC");
-    expect(body.period.to).toBe(today);
-    expect(body.period.from).toBe(
-      new Date(Date.now() - 29 * 86_400_000).toISOString().slice(0, 10),
-    );
-    expect(body.sales.completedCount).toBe(5);
-    expect(body.sales.net).toBe("270.00");
-    expect(body.sales.gross).toBe("280.00");
-    expect(body.sales.discounts).toBe("10.00");
-    expect(body.sales.cancelledCount).toBe(1);
-    expect(body.sales.cancelledTotal).toBe("80.00");
-    expect(body.sales.ticketAverage).toBe("54.00");
-  });
-
-  it("janela de um dia é inclusiva nos limites (UTC) e exclui o dia vizinho", async () => {
-    const todayResponse = await get(
-      `/api/reports/summary?from=${today}&to=${today}`,
-      adminACookie,
-    );
-    expect(todayResponse.status).toBe(200);
-    const todayBody = todayResponse.body;
-    // inclui venda às 00:00:00.000 do próprio dia
-    expect(todayBody.sales.completedCount).toBe(3);
-    expect(todayBody.sales.net).toBe("170.00");
-    expect(todayBody.sales.gross).toBe("180.00");
-    expect(todayBody.sales.discounts).toBe("10.00");
-    expect(todayBody.sales.cancelledCount).toBe(1);
-    expect(todayBody.sales.cancelledTotal).toBe("80.00");
-    // exclui ontem 23:59:59.999
-    const yesterdayResponse = await get(
-      `/api/reports/summary?from=${yesterday}&to=${yesterday}`,
-      adminACookie,
-    );
-    expect(yesterdayResponse.status).toBe(200);
-    const yesterdayBody = yesterdayResponse.body;
-    expect(yesterdayBody.sales.completedCount).toBe(2);
-    expect(yesterdayBody.sales.net).toBe("100.00");
-  });
-
-  it("calcula ticket médio com 2 casas (170/3 = 56.67)", async () => {
-    const response = await get(
-      `/api/reports/summary?from=${today}&to=${today}`,
-      adminACookie,
-    );
-    expect(response.body.sales.ticketAverage).toBe("56.67");
-  });
-
-  it("quando não há vendas, ticket médio é null e totais zeram", async () => {
-    const response = await get(
-      "/api/reports/summary?from=2020-01-01&to=2020-01-02",
-      adminACookie,
-    );
-    expect(response.status).toBe(200);
-    expect(response.body.sales.completedCount).toBe(0);
-    expect(response.body.sales.net).toBe("0.00");
-    expect(response.body.sales.ticketAverage).toBeNull();
-    expect(response.body.salesByDay).toEqual([]);
-  });
-
-  it("agrupa vendas por dia em UTC", async () => {
-    const response = await get(
-      `/api/reports/summary?from=${yesterday}&to=${today}`,
-      adminACookie,
-    );
-    const byDay = response.body.salesByDay as Array<{
-      day: string;
-      count: number;
-      net: string;
-    }>;
-    expect(byDay).toHaveLength(2);
-    expect(byDay[0]).toEqual({ day: yesterday, count: 2, net: "100.00" });
-    expect(byDay[1]).toEqual({ day: today, count: 3, net: "170.00" });
-  });
-
-  it("separa vendas por forma de pagamento (apenas concluídas)", async () => {
-    const response = await get(
-      `/api/reports/summary?from=${today}&to=${today}`,
-      adminACookie,
-    );
-    const rows = response.body.salesByPaymentMethod as Array<{
-      paymentMethod: string;
-      count: number;
-      net: string;
-    }>;
-    const byMethod = Object.fromEntries(
-      rows.map((row) => [row.paymentMethod, row]),
-    );
-    expect(byMethod.CASH).toMatchObject({ count: 1, net: "90.00" });
-    expect(byMethod.PIX).toMatchObject({ count: 1, net: "50.00" });
-    expect(byMethod.OTHER).toMatchObject({ count: 1, net: "30.00" });
-    expect(byMethod.CARD).toBeUndefined();
-  });
-
-  it("caixa: saldo esperado da sessão aberta e entradas/saídas do período", async () => {
-    const response = await get(
-      `/api/reports/summary?from=${today}&to=${today}`,
-      adminACookie,
-    );
-    const cash = response.body.cash;
-    expect(cash.openSession).not.toBeNull();
-    expect(cash.openSession.expectedBalance).toBe("230.00");
-    expect(cash.entriesInCash).toBe("200.00");
-    expect(cash.exitsInCash).toBe("70.00");
-    expect(cash.entriesTotal).toBe("200.00");
-    expect(cash.exitsTotal).toBe("100.00");
-  });
-
-  it("estoque: contagens de produtos sem estoque e com estoque baixo", async () => {
-    const response = await get("/api/reports/summary", adminACookie);
-    expect(response.body.stock.outOfStockCount).toBe(1);
-    expect(response.body.stock.lowStockCount).toBe(1);
-  });
-
-  it("clientes: novos clientes e pets por período", async () => {
-    const todayResponse = await get(
-      `/api/reports/summary?from=${today}&to=${today}`,
-      adminACookie,
-    );
-    expect(todayResponse.body.clients).toEqual({ newClients: 2, newPets: 3 });
-    const yesterdayResponse = await get(
-      `/api/reports/summary?from=${yesterday}&to=${yesterday}`,
-      adminACookie,
-    );
-    expect(yesterdayResponse.body.clients).toEqual({ newClients: 1, newPets: 1 });
-  });
-
-  it("whatsapp: aceitas pela API não são contadas como entregues", async () => {
-    const response = await get(
-      `/api/reports/summary?from=${today}&to=${today}`,
-      adminACookie,
-    );
-    const whatsapp = response.body.whatsapp;
-    expect(whatsapp.total).toBe(4);
-    expect(whatsapp.delivered).toBe(1);
-    expect(whatsapp.accepted).toBe(1);
-    expect(whatsapp.failed).toBe(1);
-    expect(whatsapp.pending).toBe(1);
-    expect(whatsapp.read).toBe(0);
-  });
-
-  it("módulo de serviços realizados fica disponível com contagens da Etapa 8", async () => {
-    const response = await get("/api/reports/summary", adminACookie);
-    expect(response.body.modules.servicesRealized.available).toBe(true);
-    expect(response.body.modules.servicesRealized.reason).toBeNull();
-    expect(response.body.services).toEqual({
-      scheduled: 0,
-      confirmed: 0,
-      completed: 0,
-      cancelled: 0,
-      noShow: 0,
-    });
-  });
-
-  it("valida período: data final anterior, intervalo longo e data inválida", async () => {
-    const inverted = await get(
-      `/api/reports/summary?from=${today}&to=${yesterday}`,
-      adminACookie,
-    );
-    expect(inverted.status).toBe(400);
-
-    const tooLong = await get(
-      "/api/reports/summary?from=2024-01-01&to=2026-01-01",
-      adminACookie,
-    );
-    expect(tooLong.status).toBe(400);
-
-    const badFormat = await get("/api/reports/summary?from=01-01-2026", adminACookie);
-    expect(badFormat.status).toBe(400);
-
-    const badDate = await get("/api/reports/summary?from=2026-02-30", adminACookie);
-    expect(badDate.status).toBe(400);
-  });
-
-  it("ignora companyId enviado pelo cliente (escopo vem da sessão)", async () => {
-    const response = await get(
-      `/api/reports/summary?from=${today}&to=${today}&companyId=${companyBId}`,
-      adminACookie,
-    );
-    expect(response.status).toBe(200);
-    expect(response.body.sales.net).toBe("170.00");
-    expect(response.body.sales.completedCount).toBe(3);
-  });
-
-  it("isolamento multiempresa: dados da empresa B não vazam para A e vice-versa", async () => {
-    const summaryA = await get(
-      `/api/reports/summary?from=${today}&to=${today}`,
-      adminACookie,
-    );
-    expect(summaryA.body.sales.net).toBe("170.00");
-    expect(summaryA.body.whatsapp.total).toBe(4);
-
-    const summaryB = await get(
-      `/api/reports/summary?from=${today}&to=${today}`,
-      adminBCookie,
-    );
-    expect(summaryB.status).toBe(200);
-    expect(summaryB.body.sales.completedCount).toBe(1);
-    expect(summaryB.body.sales.net).toBe("999.99");
-    expect(summaryB.body.whatsapp.total).toBe(0);
-    expect(summaryB.body.clients).toEqual({ newClients: 1, newPets: 1 });
-    expect(summaryB.body.stock.outOfStockCount).toBe(1);
-    expect(summaryB.body.stock.lowStockCount).toBe(0);
-    expect(summaryB.body.cash.entriesInCash).toBe("0.00");
-  });
-
-  it("membro comum pode ler o dashboard", async () => {
-    const response = await get("/api/reports/summary", memberACookie);
-    expect(response.status).toBe(200);
-    expect(response.body.sales.completedCount).toBeGreaterThanOrEqual(5);
-  });
 });
 
 describe("GET /api/reports/sales", () => {
@@ -788,20 +460,6 @@ describe("GET /api/reports/sales", () => {
     expect(response.body.page).toBe(2);
     expect(response.body.pageSize).toBe(3);
     expect(response.body.items).toHaveLength(1);
-  });
-
-  it("consistência: totais do relatório batem com o resumo do dashboard", async () => {
-    const [summary, sales] = await Promise.all([
-      get(`/api/reports/summary?from=${today}&to=${today}`, adminACookie),
-      get(`/api/reports/sales?from=${today}&to=${today}`, adminACookie),
-    ]);
-    expect(sales.body.totals.completed.count).toBe(
-      summary.body.sales.completedCount,
-    );
-    expect(sales.body.totals.completed.net).toBe(summary.body.sales.net);
-    expect(sales.body.totals.cancelled.total).toBe(
-      summary.body.sales.cancelledTotal,
-    );
   });
 
   it("isolamento: venda de outra empresa não aparece na lista", async () => {
@@ -994,28 +652,13 @@ describe("GET /api/reports/cash", () => {
 });
 
 describe("GET /api/reports/clients", () => {
-  it("conta novos clientes e pets por período com espécies", async () => {
+  it("conta novos clientes por período", async () => {
     const response = await get(
       `/api/reports/clients?from=${today}&to=${today}`,
       adminACookie,
     );
     expect(response.status).toBe(200);
     expect(response.body.newClients).toBe(2);
-    expect(response.body.newPets).toBe(3);
-    const bySpecies = Object.fromEntries(
-      (response.body.petsBySpecies as Array<{ species: string; count: number }>).map(
-        (row) => [row.species, row.count],
-      ),
-    );
-    expect(bySpecies.DOG).toBe(2);
-    expect(bySpecies.CAT).toBe(1);
-    expect(response.body.services).toEqual({
-      scheduled: 0,
-      confirmed: 0,
-      completed: 0,
-      cancelled: 0,
-      noShow: 0,
-    });
   });
 
   it("isolamento: contagens de outra empresa separadas", async () => {
@@ -1024,78 +667,16 @@ describe("GET /api/reports/clients", () => {
       adminBCookie,
     );
     expect(response.body.newClients).toBe(1);
-    expect(response.body.newPets).toBe(1);
-  });
-});
-
-describe("GET /api/reports/whatsapp", () => {
-  it("conta mensagens por status e falhas por motivo", async () => {
-    const response = await get(
-      `/api/reports/whatsapp?from=${today}&to=${today}`,
-      adminACookie,
-    );
-    expect(response.status).toBe(200);
-    expect(response.body.total).toBe(4);
-    expect(response.body.states).toEqual({
-      pending: 1,
-      accepted: 1,
-      sent: 0,
-      delivered: 1,
-      read: 0,
-      failed: 1,
-      cancelled: 0,
-    });
-    expect(response.body.failed).toEqual({
-      count: 1,
-      byReason: [{ reason: "Recipient not in allowlist", count: 1 }],
-    });
-    const byStatus = Object.fromEntries(
-      (response.body.byStatus as Array<{ status: string; count: number }>).map(
-        (row) => [row.status, row.count],
-      ),
-    );
-    expect(byStatus.DELIVERED).toBe(1);
-    expect(byStatus.ACCEPTED).toBe(1);
-    expect(byStatus.FAILED).toBe(1);
-    expect(byStatus.PENDING).toBe(1);
-  });
-
-  it("filtra por período (ontem fora da janela de hoje)", async () => {
-    const response = await get(
-      `/api/reports/whatsapp?from=${today}&to=${today}`,
-      adminACookie,
-    );
-    const delivered = (
-      response.body.byStatus as Array<{ status: string; count: number }>
-    ).find((row) => row.status === "DELIVERED");
-    expect(delivered?.count).toBe(1);
-    const yesterdayResponse = await get(
-      `/api/reports/whatsapp?from=${yesterday}&to=${yesterday}`,
-      adminACookie,
-    );
-    expect(yesterdayResponse.body.total).toBe(1);
-    expect(yesterdayResponse.body.states.delivered).toBe(1);
-  });
-
-  it("isolamento: mensagens de outra empresa não contam", async () => {
-    const response = await get(
-      `/api/reports/whatsapp?from=${today}&to=${today}`,
-      adminBCookie,
-    );
-    expect(response.body.total).toBe(0);
-    expect(response.body.failed.count).toBe(0);
   });
 });
 
 describe("Permissões e segurança dos relatórios", () => {
   const endpoints = [
-    "/api/reports/summary",
     `/api/reports/sales?from=${today}&to=${today}`,
     "/api/reports/stock/alerts",
     `/api/reports/stock/movements?from=${today}&to=${today}`,
     `/api/reports/cash?from=${today}&to=${today}`,
     `/api/reports/clients?from=${today}&to=${today}`,
-    `/api/reports/whatsapp?from=${today}&to=${today}`,
     `/api/reports/sales?from=${today}&to=${today}&format=csv`,
   ];
 

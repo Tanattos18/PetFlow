@@ -123,7 +123,7 @@ export function AdminPanel() {
         <Card
           title={`Últimos ${data.days} dias`}
           value={formatBrl(data.periodSales.total)}
-          detail={`${data.periodSales.count} vendas`}
+          detail={`${data.periodSales.count} ${data.periodSales.count === 1 ? "venda" : "vendas"}`}
         />
         <Card title="Ticket médio" value={formatBrl(ticket)} detail={`por venda, ${data.days} dias`} />
       </div>
@@ -167,11 +167,11 @@ export function AdminPanel() {
                     <td className="py-2 font-medium text-slate-800">{seller.name}</td>
                     <td className="py-2 text-right tabular-nums">
                       {formatBrl(seller.todayTotal)}
-                      <span className="block text-xs text-slate-400">{seller.todayCount} vendas</span>
+                      <span className="block text-xs text-slate-400">{seller.todayCount} {seller.todayCount === 1 ? "venda" : "vendas"}</span>
                     </td>
                     <td className="py-2 text-right tabular-nums">
                       {formatBrl(seller.total)}
-                      <span className="block text-xs text-slate-400">{seller.count} vendas</span>
+                      <span className="block text-xs text-slate-400">{seller.count} {seller.count === 1 ? "venda" : "vendas"}</span>
                     </td>
                   </tr>
                 ))}
