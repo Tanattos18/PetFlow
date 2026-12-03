@@ -558,6 +558,44 @@ export interface ServicesCounts {
   noShow: number;
 }
 
+/** GET /api/reports/overview — painel da dona (dias no horário da loja). */
+export interface OverviewDto {
+  timezone: string;
+  today: string;
+  days: number;
+  cash:
+    | { open: false }
+    | {
+        open: true;
+        id: string;
+        openedBy: string;
+        openedAt: string;
+        initialAmount: string;
+        expectedBalance: string;
+      };
+  todaySales: { count: number; total: string };
+  periodSales: { count: number; total: string };
+  salesByDay: Array<{ day: string; count: number; total: string }>;
+  salesBySeller: Array<{
+    userId: string;
+    name: string;
+    count: number;
+    total: string;
+    todayCount: number;
+    todayTotal: string;
+  }>;
+  latestSales: Array<{
+    id: string;
+    receiptCode: string;
+    createdAt: string;
+    total: string;
+    paymentMethod: PaymentMethod;
+    paymentLabel: string;
+    seller: string;
+    itemsCount: number;
+  }>;
+}
+
 export interface DashboardSummaryDto {
   period: ReportPeriod;
   generatedAt: string;

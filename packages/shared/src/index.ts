@@ -948,6 +948,13 @@ export type CancelWhatsAppMessageInput = z.infer<typeof cancelWhatsAppMessageSch
 export const REPORT_TIMEZONE = "UTC" as const;
 export const REPORT_MAX_RANGE_DAYS = 366;
 export const REPORT_DEFAULT_RANGE_DAYS = 30;
+
+/** Painel da dona (GET /api/reports/overview): dias contados no horário da loja. */
+export const OVERVIEW_TIMEZONE = "America/Sao_Paulo" as const;
+export const overviewQuerySchema = z.object({
+  days: z.coerce.number().int().min(1).max(90).default(30),
+});
+export type OverviewQuery = z.infer<typeof overviewQuerySchema>;
 export const REPORT_CSV_MAX_ROWS = 5000;
 
 export const reportDateField = z

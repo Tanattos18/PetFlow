@@ -2,6 +2,33 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [Não categorizado] - 2026-12-03 - Painel da dona e venda pelo nome
+
+### Adicionado
+
+- **Painel da dona na home** (admin): quanto tem no caixa agora, vendido
+  hoje, últimos 7/30 dias, ticket médio, gráfico de quantidade de vendas
+  por dia (valor no tooltip), quem vendeu (hoje e período) e últimas
+  vendas com hora, vendedor e pagamento. Atualiza a cada 1 minuto.
+  `GET /api/reports/overview` com dias no horário de Brasília
+  (`OVERVIEW_TIMEZONE`); os demais relatórios seguem em UTC.
+- **Venda pelo nome do produto**: o campo do leitor na frente de caixa e
+  na entrada de estoque mostra sugestões ao digitar letras (setas + Enter
+  ou clique; `2*racao` lança 2 unidades). Só dígitos continua sendo
+  código de barras.
+- Frente de caixa: o leitor funciona mesmo com o foco fora do campo
+  (ex.: depois de clicar num botão de pagamento).
+- `tests/overview.test.ts`.
+
+### Alterado
+
+- Busca de produtos ignora acentos no nome ("racao" encontra "Ração").
+- Home simplificada: botão grande "Frente de caixa"; módulos agrupados
+  em "Todos os módulos"; removido o selo "Etapa 10" do topo.
+- Tela de login entra sozinha quando `DEMO_AUTOLOGIN_ENABLED=true`
+  (demonstração sem senha).
+- Seed de demonstração: vendas e caixa de hoje nunca ficam no futuro.
+
 ## [Não categorizado] - 2026-11-27 - Leitor de código de barras e scripts Windows
 
 ### Adicionado

@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import {
+  OVERVIEW_TIMEZONE,
   REPORT_DEFAULT_RANGE_DAYS,
   REPORT_TIMEZONE,
   cashMovementOriginLabels,
@@ -14,6 +15,7 @@ import {
   type CashReportQuery,
   type ClientsReportQuery,
   type DashboardSummaryQuery,
+  type OverviewQuery,
   type SalesReportQuery,
   type StockAlertsReportQuery,
   type StockMovementsReportQuery,
@@ -87,6 +89,147 @@ function decimalString(value: unknown): string {
 @Injectable()
 export class ReportsService {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+
+  /** Saldo esperado em dinheiro do caixa aberto: abertura + entradas − saídas. */
+  private async openSessionBalance(session: {
+    id: string;
+    openedAt: Date;
+    initialAmount: Prisma.Decimal;
+  }) {
+    const sessionMovements = await this.prisma.cashMovement.groupBy({
+      by: ["type"],
+      where: {
+        cashSessionId: session.id,
+        inCash: true,
+        type: { in: ["IN", "OUT"] },
+      },
+      _sum: { amount: true },
+    });
+    const sessionSum = (type: "IN" | "OUT") =>
+      sessionMovements
+        .filter((row) => row.type === type)
+        .reduce(
+          (acc, row) => acc.plus(row._sum.amount ?? new Prisma.Decimal(0)),
+          new Prisma.Decimal(0),
+        );
+    const expected = session.initialAmount.plus(sessionSum("IN")).minus(sessionSum("OUT"));
+    return {
+      id: session.id,
+      openedAt: session.openedAt.toISOString(),
+      initialAmount: session.initialAmount.toFixed(2),
+      expectedBalance: expected.toFixed(2),
+    };
+  }
+
+  /**
+   * Painel da dona: caixa agora, vendas de hoje, vendas por dia (com dias
+   * zerados), por vendedor e últimas vendas. Dias no horário da loja
+   * (OVERVIEW_TIMEZONE), não em UTC como os demais relatórios.
+   */
+  async overview(auth: AuthContext, query: OverviewQuery) {
+    const companyId = auth.companyId;
+    const tz = OVERVIEW_TIMEZONE;
+    const days = query.days;
+
+    // "createdAt" é timestamp sem fuso gravado em UTC. Os limites voltam como
+    // texto e entram de novo com ::timestamp: um Date como parâmetro seria
+    // comparado no fuso da sessão do PostgreSQL, que nem sempre é UTC.
+    const [bounds] = await this.prisma.$queryRaw<Array<{ today: string; start: string; todayStart: string }>>`
+      SELECT to_char(d.today, 'YYYY-MM-DD') AS today,
+             to_char(((d.today - ${days - 1}::int)::timestamp AT TIME ZONE ${tz}) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS start,
+             to_char((d.today::timestamp AT TIME ZONE ${tz}) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS "todayStart"
+      FROM (SELECT (now() AT TIME ZONE ${tz})::date AS today) AS d`;
+
+    const [byDay, bySeller, latest, openSession] = await Promise.all([
+      this.prisma.$queryRaw<Array<{ day: string; count: bigint; total: unknown }>>`
+        SELECT to_char(d.day, 'YYYY-MM-DD') AS day,
+               COUNT(s.id) AS count,
+               COALESCE(SUM(s."total"), 0) AS total
+        FROM generate_series(${bounds.today}::date - ${days - 1}::int, ${bounds.today}::date, interval '1 day') AS d(day)
+        LEFT JOIN "Sale" s
+          ON s."companyId" = ${companyId}
+         AND s."status" = 'COMPLETED'
+         AND s."createdAt" >= ${bounds.start}::timestamp
+         AND ((s."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${tz})::date = d.day::date
+        GROUP BY d.day
+        ORDER BY d.day`,
+      this.prisma.$queryRaw<
+        Array<{ userId: string; name: string; count: bigint; total: unknown; todayCount: bigint; todayTotal: unknown }>
+      >`
+        SELECT u.id AS "userId", u.name,
+               COUNT(*) AS count,
+               COALESCE(SUM(s."total"), 0) AS total,
+               COUNT(*) FILTER (WHERE s."createdAt" >= ${bounds.todayStart}::timestamp) AS "todayCount",
+               COALESCE(SUM(s."total") FILTER (WHERE s."createdAt" >= ${bounds.todayStart}::timestamp), 0) AS "todayTotal"
+        FROM "Sale" s
+        JOIN "User" u ON u.id = s."createdByUserId"
+        WHERE s."companyId" = ${companyId}
+          AND s."status" = 'COMPLETED'
+          AND s."createdAt" >= ${bounds.start}::timestamp
+        GROUP BY u.id, u.name
+        ORDER BY total DESC`,
+      this.prisma.sale.findMany({
+        where: { companyId, status: "COMPLETED" },
+        orderBy: { createdAt: "desc" },
+        take: 10,
+        select: {
+          id: true,
+          receiptCode: true,
+          createdAt: true,
+          total: true,
+          paymentMethod: true,
+          createdBy: { select: { name: true } },
+          _count: { select: { items: true } },
+        },
+      }),
+      this.prisma.cashSession.findFirst({
+        where: { companyId, status: "OPEN" },
+        select: { id: true, openedAt: true, initialAmount: true, openedBy: { select: { name: true } } },
+      }),
+    ]);
+
+    const series = byDay.map((row) => ({
+      day: row.day,
+      count: Number(row.count),
+      total: decimalString(row.total),
+    }));
+    const sumTotals = (rows: typeof series) =>
+      rows.reduce((acc, row) => acc.plus(row.total), new Prisma.Decimal(0)).toFixed(2);
+    const todayRow = series[series.length - 1] ?? { count: 0, total: "0.00" };
+
+    return {
+      timezone: tz,
+      today: bounds.today,
+      days,
+      cash: openSession
+        ? { open: true, openedBy: openSession.openedBy.name, ...(await this.openSessionBalance(openSession)) }
+        : { open: false },
+      todaySales: { count: todayRow.count, total: todayRow.total },
+      periodSales: {
+        count: series.reduce((acc, row) => acc + row.count, 0),
+        total: sumTotals(series),
+      },
+      salesByDay: series,
+      salesBySeller: bySeller.map((row) => ({
+        userId: row.userId,
+        name: row.name,
+        count: Number(row.count),
+        total: decimalString(row.total),
+        todayCount: Number(row.todayCount),
+        todayTotal: decimalString(row.todayTotal),
+      })),
+      latestSales: latest.map((sale) => ({
+        id: sale.id,
+        receiptCode: sale.receiptCode,
+        createdAt: sale.createdAt.toISOString(),
+        total: sale.total.toFixed(2),
+        paymentMethod: sale.paymentMethod,
+        paymentLabel: paymentMethodLabels[sale.paymentMethod],
+        seller: sale.createdBy.name,
+        itemsCount: sale._count.items,
+      })),
+    };
+  }
 
   async summary(auth: AuthContext, query: DashboardSummaryQuery) {
     const period = resolvePeriod(query);
@@ -174,39 +317,7 @@ export class ReportsService {
       );
     };
 
-    let openSessionJson: {
-      id: string;
-      openedAt: string;
-      initialAmount: string;
-      expectedBalance: string;
-    } | null = null;
-    if (openSession) {
-      const sessionMovements = await this.prisma.cashMovement.groupBy({
-        by: ["type"],
-        where: {
-          cashSessionId: openSession.id,
-          inCash: true,
-          type: { in: ["IN", "OUT"] },
-        },
-        _sum: { amount: true },
-      });
-      const sessionSum = (type: "IN" | "OUT") =>
-        sessionMovements
-          .filter((row) => row.type === type)
-          .reduce(
-            (acc, row) => acc.plus(row._sum.amount ?? new Prisma.Decimal(0)),
-            new Prisma.Decimal(0),
-          );
-      const expected = openSession.initialAmount
-        .plus(sessionSum("IN"))
-        .minus(sessionSum("OUT"));
-      openSessionJson = {
-        id: openSession.id,
-        openedAt: openSession.openedAt.toISOString(),
-        initialAmount: openSession.initialAmount.toFixed(2),
-        expectedBalance: expected.toFixed(2),
-      };
-    }
+    const openSessionJson = openSession ? await this.openSessionBalance(openSession) : null;
 
     const waCounts = new Map(waGroups.map((row) => [row.status, row._count._all]));
     const waTotal = waGroups.reduce((acc, row) => acc + row._count._all, 0);

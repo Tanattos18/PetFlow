@@ -277,6 +277,7 @@ contexto autenticado e aceitam `from`/`to` em `YYYY-MM-DD`.
 | Método | Rota | Acesso | Descrição |
 |---|---|---|---|
 | GET | `/api/reports/summary` | sessão | KPIs: vendas (concluídas/canceladas, líquido/bruto/descontos, ticket médio), vendas por dia e por forma de pagamento, caixa (sessão aberta + `inCash`/totais), estoque (baixo/zerado), clientes/pets novos, WhatsApp por status, agendamentos por status (`services`), `modules.servicesRealized` |
+| GET | `/api/reports/overview?days=1..90` (padrão 30) | sessão | Painel da dona na home: caixa aberto (saldo esperado, quem abriu), vendas de hoje e do período, vendas por dia **no horário de Brasília** (dias sem venda = 0), vendas por vendedor (hoje e período) e 10 últimas vendas com vendedor e forma de pagamento |
 | GET | `/api/reports/sales` | sessão | Totais separados concluídas × canceladas + lista paginada; filtros `from`, `to`, `status`, `paymentMethod`, `page`, `pageSize`, `format` |
 | GET | `/api/reports/stock/alerts` | sessão | Produtos sem estoque ou no mínimo (inativos excluídos); `page`, `pageSize`, `format` |
 | GET | `/api/reports/stock/movements` | sessão | Totais por tipo (zero-fill) + lista; filtros `productId`, `type`, período, paginação, `format` |

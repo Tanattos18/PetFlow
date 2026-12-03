@@ -54,6 +54,10 @@ function normalizeCode(value: string | null | undefined): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
+// Pares para translate(): cada letra acentuada vira a letra simples na mesma posição.
+const ACCENTS = "áàâãäéèêëíìîïóòôõöúùûüç";
+const PLAIN = "aaaaaeeeeiiiiooooouuuuc";
+
 @Injectable()
 export class ProductsService {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
@@ -62,9 +66,15 @@ export class ProductsService {
     const andConditions: Prisma.ProductWhereInput[] = [];
 
     if (query.search) {
+      // Nome sem diferenciar acento: "racao" encontra "Ração".
+      const nameRows = await this.prisma.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM "Product"
+        WHERE "companyId" = ${auth.companyId}
+          AND strpos(translate(lower("name"), ${ACCENTS}, ${PLAIN}),
+                     translate(lower(${query.search}), ${ACCENTS}, ${PLAIN})) > 0`;
       andConditions.push({
         OR: [
-          { name: { contains: query.search, mode: "insensitive" } },
+          { id: { in: nameRows.map((row) => row.id) } },
           { sku: { contains: query.search, mode: "insensitive" } },
           { barcode: { contains: query.search } },
         ],

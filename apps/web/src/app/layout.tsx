@@ -21,11 +21,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <p className="text-xs text-slate-500">Gestão para pet shops</p>
               </div>
             </div>
-            <nav>
-              <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-medium text-teal-700">
-                Etapa 10 — Atendimento e saúde
-              </span>
-            </nav>
           </div>
         </header>
         <main className="mx-auto max-w-5xl px-6 py-10">{children}</main>

@@ -217,6 +217,16 @@ describe("GET /api/products — listagem e filtros", () => {
     expect(response.body.items[0].name).toBe("Bola de borracha");
   });
 
+  it("busca o nome sem diferenciar acento (racao → Ração)", async () => {
+    const response = await request(app.getHttpServer())
+      .get("/api/products")
+      .query({ search: "RACAO prem" })
+      .set("Cookie", adminACookie);
+
+    expect(response.status).toBe(200);
+    expect(response.body.items.map((item: { name: string }) => item.name)).toEqual(["Ração premium 15kg"]);
+  });
+
   it("filtra por SKU", async () => {
     const response = await request(app.getHttpServer())
       .get("/api/products")

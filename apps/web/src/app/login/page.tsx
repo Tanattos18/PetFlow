@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "../../lib/api";
@@ -12,6 +12,16 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
+
+  // Modo demonstração (DEMO_AUTOLOGIN_ENABLED na API): entra direto, sem
+  // formulário. Com a flag desligada a API responde 404 e o formulário segue.
+  useEffect(() => {
+    fetch("/api/auth/demo-login", { credentials: "include" })
+      .then((response) => {
+        if (response.ok) window.location.href = "/";
+      })
+      .catch(() => undefined);
+  }, []);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();

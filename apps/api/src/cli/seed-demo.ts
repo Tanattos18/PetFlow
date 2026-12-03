@@ -46,6 +46,11 @@ function at(dayOffset: number, hhmm: string): Date {
   return new Date(dayBase(dayOffset).getTime() + h * 3_600_000 + m * 60_000);
 }
 
+/** Vendas e caixa não podem ficar no futuro: limita ao horário atual menos 5 min. */
+function past(dayOffset: number, hhmm: string): Date {
+  return new Date(Math.min(at(dayOffset, hhmm).getTime(), Date.now() - 5 * 60_000));
+}
+
 function wall(date: Date): string {
   const shifted = new Date(date.getTime() + OFFSET_MIN * 60_000);
   return shifted.toISOString().slice(0, 16);
@@ -564,7 +569,7 @@ async function main() {
             status: "OPEN",
             initialAmount: 100,
             openedByUserId: admin.id,
-            openedAt: at(0, "13:26"),
+            openedAt: past(0, "13:26"),
           },
         });
       }
@@ -578,7 +583,7 @@ async function main() {
             initialAmount: plan.initial,
             openingNotes: "Abertura do caixa (demonstração)",
             openedByUserId: admin.id,
-            openedAt: at(plan.day, "09:00"),
+            openedAt: past(plan.day, "09:00"),
           },
         });
         sessionByDay.set(plan.day, session.id);
@@ -604,7 +609,7 @@ async function main() {
             amount: 50,
             description: "Aporte de troco",
             createdByUserId: admin.id,
-            createdAt: at(plan.day, "09:10"),
+            createdAt: past(plan.day, "09:10"),
           },
         });
         bump(sessionId, "IN", 5000);
@@ -620,7 +625,7 @@ async function main() {
             description: "Saque para pagamento de fornecedor",
             justification: "Pagamento à vista com desconto",
             createdByUserId: admin.id,
-            createdAt: at(plan.day, "11:30"),
+            createdAt: past(plan.day, "11:30"),
           },
         });
         bump(sessionId, "OUT", 9000);
@@ -636,7 +641,7 @@ async function main() {
         }, 0);
         const discountCents = Math.round(plan.discount * 100);
         const totalCents = subtotalCents - discountCents;
-        const saleAt = at(plan.day, plan.time);
+        const saleAt = past(plan.day, plan.time);
 
         const sale = await tx.sale.create({
           data: {
@@ -653,7 +658,7 @@ async function main() {
             ...(plan.cancelled
               ? {
                   status: "CANCELLED" as const,
-                  cancelledAt: at(plan.day, plan.cancelled.time),
+                  cancelledAt: past(plan.day, plan.cancelled.time),
                   cancelledByUserId: admin.id,
                   cancelReason: plan.cancelled.reason,
                 }
@@ -723,7 +728,7 @@ async function main() {
                 notes: `Cancelamento da venda ${sale.receiptCode}: ${plan.cancelled.reason}`,
                 reference: sale.receiptCode,
                 createdByUserId: admin.id,
-                createdAt: at(plan.day, plan.cancelled.time),
+                createdAt: past(plan.day, plan.cancelled.time),
               },
             });
           }
@@ -738,7 +743,7 @@ async function main() {
               description: `Cancelamento da venda ${sale.receiptCode}`,
               saleId: sale.id,
               createdByUserId: admin.id,
-              createdAt: at(plan.day, plan.cancelled.time),
+              createdAt: past(plan.day, plan.cancelled.time),
             },
           });
           if (plan.method === "CASH") bump(sessionId, "OUT", totalCents);
@@ -957,7 +962,7 @@ async function main() {
             endAt,
             status: spec.status,
             renewalCount: spec.renewalCount,
-            lastPaymentAt: at(spec.paymentDay, "10:00"),
+            lastPaymentAt: past(spec.paymentDay, "10:00"),
             createdByUserId: admin.id,
             cancelReason: spec.cancelReason ?? null,
             cancelledAt: spec.cancelDay ? at(spec.cancelDay, "16:00") : null,
@@ -978,7 +983,7 @@ async function main() {
             description: `Pagamento de assinatura: ${CLIENTS[spec.clientIndex].name} — ${plan.name}`,
             subscriptionId: created.id,
             createdByUserId: admin.id,
-            createdAt: at(spec.paymentDay, "10:00"),
+            createdAt: past(spec.paymentDay, "10:00"),
           },
         });
         bump(paymentSessionId, "IN", Math.round(plan.price * 100));
@@ -1008,7 +1013,7 @@ async function main() {
               amount: money(feeCents),
               description: "Taxa de maquininha (cartões)",
               createdByUserId: admin.id,
-              createdAt: at(plan.day, "18:40"),
+              createdAt: past(plan.day, "18:40"),
             },
           });
         }
@@ -1022,8 +1027,8 @@ async function main() {
           where: { id: sessionId },
           data: {
             status: "CLOSED",
-            openedAt: at(plan.day, "09:00"),
-            closedAt: at(plan.day, "19:00"),
+            openedAt: past(plan.day, "09:00"),
+            closedAt: past(plan.day, "19:00"),
             closedByUserId: admin.id,
             closingNotes: "Fechamento de caixa (demonstração)",
             expectedAmount: money(expectedCents),

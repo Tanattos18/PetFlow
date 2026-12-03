@@ -11,6 +11,7 @@ import {
   cashReportQuerySchema,
   clientsReportQuerySchema,
   dashboardSummaryQuerySchema,
+  overviewQuerySchema,
   salesReportQuerySchema,
   stockAlertsReportQuerySchema,
   stockMovementsReportQuerySchema,
@@ -18,6 +19,7 @@ import {
   type CashReportQuery,
   type ClientsReportQuery,
   type DashboardSummaryQuery,
+  type OverviewQuery,
   type SalesReportQuery,
   type StockAlertsReportQuery,
   type StockMovementsReportQuery,
@@ -28,6 +30,7 @@ import { ZodValidationPipe } from "../common/pipes/zod-validation.pipe";
 import { ReportsService, type CsvResult } from "./reports.service";
 
 const summaryPipe = new ZodValidationPipe(dashboardSummaryQuerySchema);
+const overviewPipe = new ZodValidationPipe(overviewQuerySchema);
 const salesPipe = new ZodValidationPipe(salesReportQuerySchema);
 const stockAlertsPipe = new ZodValidationPipe(stockAlertsReportQuerySchema);
 const stockMovementsPipe = new ZodValidationPipe(stockMovementsReportQuerySchema);
@@ -57,6 +60,11 @@ export class ReportsController {
     @Query(summaryPipe) query: DashboardSummaryQuery,
   ) {
     return this.reports.summary(auth, query);
+  }
+
+  @Get("overview")
+  overview(@Auth() auth: AuthContext, @Query(overviewPipe) query: OverviewQuery) {
+    return this.reports.overview(auth, query);
   }
 
   @Get("sales")

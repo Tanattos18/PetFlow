@@ -1,8 +1,8 @@
 "use client";
 
-import { FormEvent, forwardRef, useState } from "react";
+import { FormEvent, forwardRef, KeyboardEvent, useEffect, useState } from "react";
 import { api, ApiError } from "../lib/api";
-import { productUnitLabels, type ProductDto, type ProductUnit } from "../lib/types";
+import { productUnitLabels, type Paginated, type ProductDto, type ProductUnit } from "../lib/types";
 
 /**
  * Leitor de código de barras USB/Bluetooth funciona como teclado: digita o
@@ -64,28 +64,105 @@ export async function lookupProduct(code: string): Promise<ProductDto | null> {
   }
 }
 
+/** Texto com letra (ex.: "racao" ou "2*racao") busca pelo nome; só dígitos é código. */
+export function nameQuery(raw: string): { query: string; quantity: number } | null {
+  const parsed = parseScan(raw);
+  if (!parsed || !/\p{L}/u.test(parsed.code) || parsed.code.length < 2) return null;
+  return { query: parsed.code, quantity: parsed.quantity };
+}
+
 export const ScanInput = forwardRef<
   HTMLInputElement,
   {
     onScan: (raw: string) => void;
+    /** Com onPick, digitar o nome mostra sugestões de produtos ativos. */
+    onPick?: (product: ProductDto, quantity: number) => void;
     disabled?: boolean;
     placeholder?: string;
     label?: string;
   }
->(function ScanInput({ onScan, disabled, placeholder, label }, ref) {
+>(function ScanInput({ onScan, onPick, disabled, placeholder, label }, ref) {
   const [value, setValue] = useState("");
+  const [suggestions, setSuggestions] = useState<ProductDto[]>([]);
+  const [active, setActive] = useState(0);
+  const search = onPick ? nameQuery(value) : null;
+  const searchText = search?.query ?? "";
 
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    const raw = value;
+  // Busca com pequena espera para não consultar a cada tecla.
+  useEffect(() => {
+    if (!searchText) {
+      setSuggestions([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      api<Paginated<ProductDto>>(
+        `/api/products?status=ACTIVE&pageSize=8&search=${encodeURIComponent(searchText)}`,
+      )
+        .then((data) => {
+          if (cancelled) return;
+          setSuggestions(data.items);
+          setActive(0);
+        })
+        .catch(() => !cancelled && setSuggestions([]));
+    }, 200);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [searchText]);
+
+  function reset() {
     setValue("");
+    setSuggestions([]);
+  }
+
+  function pick(product: ProductDto) {
+    const quantity = search?.quantity ?? 1;
+    reset();
+    onPick?.(product, quantity);
+  }
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (search && suggestions[active]) {
+      pick(suggestions[active]);
+      return;
+    }
+    const raw = value;
+    if (search) {
+      // Enter antes das sugestões chegarem: busca agora e usa a primeira.
+      const found = await api<Paginated<ProductDto>>(
+        `/api/products?status=ACTIVE&pageSize=1&search=${encodeURIComponent(search.query)}`,
+      ).catch(() => null);
+      if (found?.items[0]) {
+        pick(found.items[0]);
+        return;
+      }
+    }
+    reset();
     if (raw.trim()) onScan(raw);
   }
 
+  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (!suggestions.length) return;
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setActive((index) => (index + 1) % suggestions.length);
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setActive((index) => (index - 1 + suggestions.length) % suggestions.length);
+    } else if (event.key === "Escape") {
+      reset();
+    }
+  }
+
+  const showList = Boolean(search) && suggestions.length > 0;
+
   return (
-    <form onSubmit={handleSubmit}>
+    <form onSubmit={(event) => void handleSubmit(event)} className="relative">
       <label htmlFor="scan-input" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-        {label ?? "Código de barras"}
+        {label ?? (onPick ? "Código de barras ou nome do produto" : "Código de barras")}
       </label>
       <div className="flex items-center gap-2 rounded-lg border-2 border-teal-600 bg-white px-3 py-2 shadow-sm focus-within:ring-4 focus-within:ring-teal-100">
         <span aria-hidden className="text-2xl">▮▯▮</span>
@@ -94,13 +171,54 @@ export const ScanInput = forwardRef<
           ref={ref}
           value={value}
           onChange={(event) => setValue(event.target.value)}
+          onKeyDown={handleKeyDown}
           disabled={disabled}
           autoComplete="off"
-          inputMode="numeric"
-          placeholder={placeholder ?? "Passe o leitor ou digite o código e Enter (3*código = 3 unidades)"}
+          role={onPick ? "combobox" : undefined}
+          aria-expanded={onPick ? showList : undefined}
+          aria-controls={onPick ? "scan-suggestions" : undefined}
+          aria-activedescendant={showList ? `scan-option-${active}` : undefined}
+          placeholder={
+            placeholder ??
+            (onPick
+              ? "Passe o leitor ou digite o código ou o nome do produto e Enter"
+              : "Passe o leitor ou digite o código e Enter (3*código = 3 unidades)")
+          }
           className="w-full bg-transparent text-xl font-medium tracking-wide text-slate-900 outline-none placeholder:text-base placeholder:font-normal placeholder:text-slate-400 disabled:opacity-50"
         />
       </div>
+      {showList && (
+        <ul
+          id="scan-suggestions"
+          role="listbox"
+          className="absolute left-0 right-0 z-20 mt-1 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg"
+        >
+          {suggestions.map((product, index) => (
+            <li
+              key={product.id}
+              id={`scan-option-${index}`}
+              role="option"
+              aria-selected={index === active}
+              onMouseDown={(event) => {
+                event.preventDefault();
+                pick(product);
+              }}
+              onMouseEnter={() => setActive(index)}
+              className={`flex cursor-pointer items-center justify-between gap-3 px-4 py-2 ${index === active ? "bg-teal-50" : ""}`}
+            >
+              <span className="min-w-0">
+                <span className="block truncate font-medium text-slate-900">{product.name}</span>
+                <span className="text-xs text-slate-500">
+                  {product.barcode ?? product.sku ?? "sem código"} · estoque {Number(product.stockQuantity)}
+                </span>
+              </span>
+              <span className="shrink-0 font-semibold tabular-nums text-slate-900">
+                {Number(product.salePrice).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </form>
   );
 });

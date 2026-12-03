@@ -194,7 +194,15 @@ export default function EntradaEstoquePage() {
         </div>
       </div>
 
-      <ScanInput ref={scanRef} onScan={(raw) => void handleScan(raw)} disabled={busy || saving} />
+      <ScanInput
+        ref={scanRef}
+        onScan={(raw) => void handleScan(raw)}
+        onPick={(product, quantity) => {
+          addLine(product, quantity, product.barcode ?? product.sku ?? "");
+          focusScan();
+        }}
+        disabled={busy || saving}
+      />
 
       {message && (
         <div

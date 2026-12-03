@@ -316,6 +316,15 @@ export default function FrenteDeCaixaPage() {
         if (lines.length && window.confirm("Cancelar esta venda e limpar os itens?")) clearSale();
       } else if (event.key === "Escape") {
         focusScan();
+      } else if (
+        event.key.length === 1 &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        !(event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement || event.target instanceof HTMLTextAreaElement)
+      ) {
+        // Leitura com o foco fora do campo (ex.: depois de clicar num botão):
+        // foca já, no keydown, para o caractere cair no campo do leitor.
+        scanRef.current?.focus();
       }
     }
     window.addEventListener("keydown", onKey);
@@ -381,7 +390,15 @@ export default function FrenteDeCaixaPage() {
       <main className="grid min-h-0 flex-1 gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_380px]">
         {/* Coluna esquerda: leitor + itens */}
         <section className="flex min-h-0 flex-col gap-3">
-          <ScanInput ref={scanRef} onScan={(raw) => void handleScan(raw)} disabled={busy || finishing} />
+          <ScanInput
+            ref={scanRef}
+            onScan={(raw) => void handleScan(raw)}
+            onPick={(product, quantity) => {
+              addProduct(product, quantity, product.barcode ?? product.sku ?? "");
+              focusScan();
+            }}
+            disabled={busy || finishing}
+          />
 
           <div
             aria-live="polite"
@@ -479,7 +496,7 @@ export default function FrenteDeCaixaPage() {
                 {!lines.length && (
                   <tr>
                     <td colSpan={7} className="px-3 py-16 text-center text-slate-400">
-                      Nenhum produto. Passe o código de barras no leitor.
+                      Nenhum produto. Passe o código de barras no leitor ou digite o nome.
                     </td>
                   </tr>
                 )}
@@ -490,7 +507,7 @@ export default function FrenteDeCaixaPage() {
           <p className="text-xs text-slate-500">
             Atalhos: <b>F2</b> finalizar · <b>F3</b> valor recebido · <b>F4</b> desconto ·{" "}
             <b>F5</b> dinheiro · <b>F6</b> cartão · <b>F7</b> Pix · <b>F8</b> outro · <b>F9</b> cancelar venda ·{" "}
-            <b>Esc</b> volta ao leitor · <b>3*código</b> lança 3 unidades
+            <b>Esc</b> volta ao leitor · <b>3*código</b> ou <b>3*nome</b> lança 3 unidades · <b>↑↓</b> escolhe na lista
           </p>
         </section>
 
