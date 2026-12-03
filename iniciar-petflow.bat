@@ -55,8 +55,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$limite = (Get-Date).AddMinutes(3);" ^
   "while ((Get-Date) -lt $limite) {" ^
   "  try {" ^
-  "    $api = Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 http://localhost:3001/health;" ^
-  "    $web = Invoke-WebRequest -UseBasicParsing -TimeoutSec 60 http://localhost:3000/login;" ^
+  "    $api = Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 http://127.0.0.1:3001/health;" ^
+  "    $web = Invoke-WebRequest -UseBasicParsing -TimeoutSec 60 http://127.0.0.1:3000/login;" ^
   "    if ($api.StatusCode -eq 200 -and $web.StatusCode -eq 200) { exit 0 }" ^
   "  } catch { }" ^
   "  Start-Sleep -Seconds 2" ^

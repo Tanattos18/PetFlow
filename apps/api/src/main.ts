@@ -22,7 +22,8 @@ async function bootstrap() {
   });
   app.enableShutdownHooks();
 
-  await app.listen(env.API_PORT);
+  // App instalado no notebook da loja: só aceita acessos do próprio computador.
+  await app.listen(env.API_PORT, "127.0.0.1");
   logger.log(`PetFlow API disponível em http://localhost:${env.API_PORT}`);
 }
 

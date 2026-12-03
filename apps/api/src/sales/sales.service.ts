@@ -238,7 +238,8 @@ export class SalesService {
           }
 
           const unitPrice = new Prisma.Decimal(product.salePrice);
-          const lineSubtotal = unitPrice.times(quantity);
+          // Item em centavos antes de somar: total = soma dos itens do comprovante.
+          const lineSubtotal = unitPrice.times(quantity).toDecimalPlaces(2);
           subtotal = subtotal.plus(lineSubtotal);
           lines.push({
             kind: "PRODUCT",
@@ -272,7 +273,8 @@ export class SalesService {
 
           const quantity = new Prisma.Decimal(item.quantity);
           const unitPrice = new Prisma.Decimal(service.price);
-          const lineSubtotal = unitPrice.times(quantity);
+          // Item em centavos antes de somar: total = soma dos itens do comprovante.
+          const lineSubtotal = unitPrice.times(quantity).toDecimalPlaces(2);
           subtotal = subtotal.plus(lineSubtotal);
           lines.push({
             kind: "SERVICE",
@@ -391,6 +393,15 @@ export class SalesService {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === "P2002"
       ) {
+        // Reenvio (internet caiu depois de gravar): devolve a venda já feita,
+        // para o caixa mostrar "concluída" em vez de cobrar de novo.
+        if (input.clientRequestId) {
+          const existing = await this.prisma.sale.findFirst({
+            where: { companyId: auth.companyId, clientRequestId: input.clientRequestId },
+            select: saleSelect,
+          });
+          if (existing) return formatSale(existing);
+        }
         throw new ConflictException(
           "Venda já registrada para este identificador (possível reenvio)",
         );

@@ -405,6 +405,33 @@ describe("Criação de vendas", () => {
   });
 });
 
+describe("Arredondamento de itens a granel", () => {
+  it("total é a soma dos itens já em centavos (2 × R$ 2,01 × 0,5 kg = R$ 2,02)", async () => {
+    const [a, b] = await Promise.all(
+      ["GRANEL-A", "GRANEL-B"].map((sku) =>
+        prisma.product.create({
+          data: { companyId: companyAId, name: `Granel ${sku}`, sku, unit: "KG", salePrice: "2.01", stockQuantity: 10 },
+        }),
+      ),
+    );
+    const response = await request(app.getHttpServer())
+      .post("/api/sales")
+      .set("Cookie", memberACookie)
+      .send({
+        items: [
+          { productId: a.id, quantity: "0.5" },
+          { productId: b.id, quantity: "0.5" },
+        ],
+        discount: "0",
+        paymentMethod: "CASH",
+      });
+
+    expect(response.status).toBe(201);
+    expect(response.body.items.map((item: { subtotal: string }) => item.subtotal)).toEqual(["1.01", "1.01"]);
+    expect(response.body.total).toBe("2.02");
+  });
+});
+
 describe("Prevenção de reenvio (duplo clique)", () => {
   it("mesmo clientRequestId não cria duas vendas", async () => {
     const payload = {
@@ -428,7 +455,9 @@ describe("Prevenção de reenvio (duplo clique)", () => {
       .set("Cookie", memberACookie)
       .send(payload);
 
-    expect(second.status).toBe(409);
+    // Reenvio devolve a mesma venda, sem gravar outra.
+    expect(second.status).toBe(201);
+    expect(second.body.id).toBe(first.body.id);
     expect(await getStock(productP2)).toBe(stockAfterFirst);
 
     const sales = await prisma.sale.count({

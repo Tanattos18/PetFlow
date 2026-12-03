@@ -2,6 +2,22 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [Não categorizado] - 2026-12-03 - Correções da auditoria
+
+### Corrigido
+
+- **App só no notebook**: API e painel escutam apenas em `127.0.0.1`.
+  Antes, qualquer aparelho no Wi-Fi abria `:3000/api/auth/demo-login` e
+  entrava como administrador (o proxy do Next fazia o acesso parecer local).
+- **Venda reenviada** (internet caiu depois de gravar) devolve a venda já
+  feita em vez de erro 409, evitando que a atendente cobre de novo.
+- **Itens a granel** arredondados em centavos antes de somar: o total
+  da venda passa a ser a soma dos itens do comprovante.
+- `npm audit fix`: Next.js 15.5.27 → 15.5.29 (alerta crítico de execução
+  remota no otimizador de imagens), body-parser, multer, qs. Restam
+  postcss (interno do Next, só processa o CSS do projeto) e zod (correção
+  só com versão incompatível; entradas já têm tamanho limitado).
+
 ## [Não categorizado] - 2026-12-03 - Pix com QR no caixa
 
 ### Adicionado
