@@ -20,6 +20,7 @@ import { AdminGuard } from "../common/guards/admin.guard";
 import { Auth, type AuthContext } from "../common/decorators/auth.decorator";
 import { ZodValidationPipe } from "../common/pipes/zod-validation.pipe";
 import { SalesService } from "./sales.service";
+import { env } from "../config/env";
 
 const listSalesPipe = new ZodValidationPipe(listSalesQuerySchema);
 
@@ -38,6 +39,16 @@ export class SalesController {
   @Get()
   list(@Auth() auth: AuthContext, @Query(listSalesPipe) query: ListSalesQuery) {
     return this.salesService.list(auth, query);
+  }
+
+  /** Recebedor do Pix mostrado no caixa (QR com o valor); null = não configurado. */
+  @Get("pix")
+  pix() {
+    // shortcut: uma chave Pix por instalação (.env); com várias lojas, mover para o cadastro da empresa.
+    if (!env.PIX_KEY) return { pix: null };
+    return {
+      pix: { key: env.PIX_KEY, name: env.PIX_NAME, city: env.PIX_CITY, bank: env.PIX_BANK ?? null },
+    };
   }
 
   @Get(":id")

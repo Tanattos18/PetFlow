@@ -17,6 +17,7 @@ import {
   type SaleDto,
 } from "../../lib/types";
 import { beep, lookupProduct, parseScan, QuickProductModal, ScanInput } from "../../components/scanner";
+import { PixQr, usePixConfig } from "../../components/PixQr";
 
 interface Line {
   productId: string;
@@ -61,6 +62,7 @@ export default function FrenteDeCaixaPage() {
   const [session, setSession] = useState<Session | null>(null);
   const [cashOpen, setCashOpen] = useState<boolean | null>(null);
   const [clients, setClients] = useState<ClientDto[]>([]);
+  const pixConfig = usePixConfig();
 
   const [lines, setLinesState] = useState<Line[]>([]);
   // Cópia síncrona da lista: leituras seguidas do leitor não podem esperar o render.
@@ -570,6 +572,7 @@ export default function FrenteDeCaixaPage() {
                 </div>
               </div>
             )}
+            {payment === "PIX" && pixConfig && <PixQr config={pixConfig} amount={total} />}
             {payment === "OTHER" && (
               <input
                 value={paymentNote}

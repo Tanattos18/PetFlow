@@ -2,6 +2,20 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [Não categorizado] - 2026-12-03 - Pix com QR no caixa
+
+### Adicionado
+
+- **Pix na frente de caixa**: ao escolher Pix (F7), aparece o QR Code com
+  o valor da venda e o botão "Copiar código Pix", com nome e banco do
+  recebedor. BR Code estático do Banco Central gerado sem biblioteca
+  (`packages/shared/src/pix.ts`, CRC16 conferido com o exemplo do manual).
+- `GET /api/sales/pix` (sessão): recebedor configurado no `.env`
+  (`PIX_KEY`, `PIX_NAME`, `PIX_CITY`, `PIX_BANK`); sem chave o QR não aparece.
+- Dependência `qrcode` (web): desenhar QR Code exige codificação
+  Reed-Solomon, que não vale reescrever.
+- `tests/pix.test.ts`.
+
 ## [Não categorizado] - 2026-12-03 - Painel da dona e venda pelo nome
 
 ### Adicionado

@@ -1366,3 +1366,4 @@ export const listHealthDueQuerySchema = z.object({
 });
 export type ListHealthDueQuery = z.infer<typeof listHealthDueQuerySchema>;
 export * from "./barcode";
+export * from "./pix";

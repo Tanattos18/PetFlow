@@ -41,6 +41,12 @@ const schema = z.object({
     .transform((value) => value === "true"),
   DEMO_AUTOLOGIN_EMAIL: z.string().trim().toLowerCase().email().default("admin@mundopet.test"),
   APP_ORIGINS: z.string().default("http://localhost:3000"),
+  // Pix do caixa: QR "copia e cola" com o valor da venda (frente de caixa).
+  // Sem PIX_KEY o caixa não mostra QR. Dados reais só no .env local.
+  PIX_KEY: z.string().trim().optional(),
+  PIX_NAME: z.string().trim().min(1).default("Pet Shop"),
+  PIX_CITY: z.string().trim().min(1).default("Sao Paulo"),
+  PIX_BANK: z.string().trim().optional(),
   // WhatsApp (Etapa 6) — segredos somente aqui, nunca no frontend/Git
   WHATSAPP_PROVIDER: z.enum(["mock", "meta"]).default("mock"),
   WHATSAPP_ACCESS_TOKEN: z.string().optional(),
